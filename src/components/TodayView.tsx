@@ -1,0 +1,213 @@
+import React from 'react';
+import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap } from 'lucide-react';
+import type { CardProgress, DailyStat, UserSettings, VocabItem } from '../types/vocab';
+import { HSK_COLORS } from '../utils/hskMeta';
+
+interface TodayViewProps {
+  vocab: VocabItem[];
+  progress: Record<number, CardProgress>;
+  todayStat: DailyStat;
+  streak: { current: number; best: number };
+  settings: UserSettings;
+  dueCount: number;
+  newRemainingToday: number;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
+  onStartStudy: (mode: 'flashcard' | 'quiz') => void;
+}
+
+export const TodayView: React.FC<TodayViewProps> = ({
+  vocab,
+  progress,
+  todayStat,
+  streak,
+  settings,
+  dueCount,
+  newRemainingToday,
+  onUpdateSettings,
+  onStartStudy,
+}) => {
+  const learnedTotal = Object.values(progress).filter((p) => p.repetitions > 0).length;
+  const masteredTotal = Object.values(progress).filter((p) => p.state === 'mastered').length;
+  const totalVocab = vocab.length;
+  const overallPct = totalVocab > 0 ? Math.round((learnedTotal / totalVocab) * 100) : 0;
+
+  const newGoalPct = Math.min(100, Math.round((todayStat.newLearned / Math.max(1, settings.dailyNewGoal)) * 100));
+  const totalDueInDay = dueCount + todayStat.reviewed;
+  const reviewPct = totalDueInDay > 0 ? Math.min(100, Math.round((todayStat.reviewed / totalDueInDay) * 100)) : 100;
+
+  const totalQueueCount = dueCount + newRemainingToday;
+
+  return (
+    <div className="space-y-4 pb-6">
+      {/* Hero Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-600 p-5 text-white shadow-lg shadow-teal-900/15">
+        <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-100/90">
+              Mục tiêu hôm nay
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
+              {totalQueueCount > 0 ? `Còn ${totalQueueCount} thẻ chờ bạn` : 'Hoàn thành xuất sắc!'}
+            </h1>
+            <p className="mt-1 text-sm text-teal-50/90">
+              {totalQueueCount > 0
+                ? `${dueCount} từ đến hạn ôn · ${newRemainingToday} từ mới`
+                : 'Bạn đã xử lý hết từ mới và từ ôn tập hôm nay.'}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-center rounded-2xl bg-white/15 px-3 py-2 backdrop-blur-sm">
+            <div className="flex items-center gap-1 text-amber-300">
+              <Flame className="h-5 w-5 fill-amber-300" />
+              <span className="text-xl font-extrabold text-white">{streak.current}</span>
+            </div>
+            <span className="text-[10px] font-medium text-teal-50">Chuỗi ngày</span>
+          </div>
+        </div>
+
+        {/* Daily Progress Bars */}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-black/15 p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1 font-medium text-teal-50">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Từ mới
+              </span>
+              <span className="font-bold">
+                {todayStat.newLearned}/{settings.dailyNewGoal}
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-amber-300 transition-all duration-500"
+                style={{ width: `${newGoalPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-black/15 p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1 font-medium text-teal-50">
+                <RefreshCw className="h-3.5 w-3.5 text-emerald-200" /> Ôn tập SM-2
+              </span>
+              <span className="font-bold">
+                {todayStat.reviewed}/{totalDueInDay}
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20">
+              <div
+                className="h-full rounded-full bg-emerald-200 transition-all duration-500"
+                style={{ width: `${reviewPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Primary Action Buttons */}
+        <div className="mt-5 flex gap-2.5">
+          <button
+            onClick={() => onStartStudy('flashcard')}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm font-bold text-teal-800 shadow-md transition active:scale-[0.98]"
+          >
+            <Play className="h-4 w-4 fill-teal-800" />
+            {totalQueueCount > 0 ? 'Bắt đầu học thẻ' : 'Học thêm từ mới'}
+          </button>
+          <button
+            onClick={() => onStartStudy('quiz')}
+            className="flex items-center justify-center gap-1.5 rounded-2xl bg-teal-900/40 px-4 py-3.5 text-sm font-semibold text-white ring-1 ring-white/25 transition active:scale-[0.98]"
+            title="Trắc nghiệm nhanh"
+          >
+            <Zap className="h-4 w-4 text-amber-300" />
+            Trắc nghiệm
+          </button>
+        </div>
+      </div>
+
+      {/* Overall Mastery Card */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+              <Trophy className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Tiến độ 5.078 từ HSK
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Đã học {learnedTotal} · Thành thạo {masteredTotal} từ
+              </p>
+            </div>
+          </div>
+          <span className="text-lg font-extrabold text-teal-600 dark:text-teal-400">
+            {overallPct}%
+          </span>
+        </div>
+        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all duration-500"
+            style={{ width: `${Math.max(overallPct, learnedTotal > 0 ? 2 : 0)}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Quick Study Order & HSK Filter */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+          <BookOpen className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+          Lộ trình & Bộ lọc học từ mới
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            onClick={() => onUpdateSettings({ studyOrder: 'hsk' })}
+            className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+              settings.studyOrder === 'hsk'
+                ? 'border-teal-500 bg-teal-50 text-teal-900 dark:bg-teal-950/50 dark:text-teal-200'
+                : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'
+            }`}
+          >
+            <div className="text-xs font-bold">HSK 1 → HSK 6</div>
+            <div className="mt-0.5 text-[11px] opacity-80">Từ dễ đến khó</div>
+          </button>
+          <button
+            onClick={() => onUpdateSettings({ studyOrder: 'pdf' })}
+            className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+              settings.studyOrder === 'pdf'
+                ? 'border-teal-500 bg-teal-50 text-teal-900 dark:bg-teal-950/50 dark:text-teal-200'
+                : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'
+            }`}
+          >
+            <div className="text-xs font-bold">STT 1 → 5078</div>
+            <div className="mt-0.5 text-[11px] opacity-80">Theo thứ tự PDF (A-Z)</div>
+          </button>
+        </div>
+
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            onClick={() => onUpdateSettings({ hskFilter: 0 })}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              settings.hskFilter === 0
+                ? 'border-teal-600 bg-teal-600 text-white'
+                : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
+          >
+            Tất cả HSK
+          </button>
+          {[1, 2, 3, 4, 5, 6].map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => onUpdateSettings({ hskFilter: lvl as 1 | 2 | 3 | 4 | 5 | 6 })}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                settings.hskFilter === lvl
+                  ? 'border-teal-600 bg-teal-600 text-white'
+                  : HSK_COLORS[lvl].badge
+              }`}
+            >
+              HSK {lvl}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

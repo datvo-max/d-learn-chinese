@@ -1,0 +1,78 @@
+export interface ExampleSentence {
+  zh: string;
+  py: string;
+  vi: string;
+  en?: string;
+  topic?: string;
+}
+
+export interface VocabItem {
+  id: number;
+  hanzi: string;
+  pinyin: string;
+  meaning: string;
+  hsk: 1 | 2 | 3 | 4 | 5 | 6;
+  pos?: string[];
+  radical?: string;
+  classifiers?: string[];
+  en?: string;
+  example: ExampleSentence;
+  usageNote?: string;
+}
+
+export type Rating = 1 | 3 | 4 | 5; // 1: Quên, 3: Khó, 4: Tốt, 5: Dễ
+
+export type CardState = 'new' | 'learning' | 'review' | 'mastered';
+
+export interface CardProgress {
+  id: number;
+  repetitions: number;
+  interval: number; // in days
+  easeFactor: number;
+  dueDate: string; // YYYY-MM-DD (local time)
+  lastReviewed?: string; // YYYY-MM-DD
+  lapses: number;
+  state: CardState;
+}
+
+export interface DailyStat {
+  date: string; // YYYY-MM-DD
+  newLearned: number;
+  reviewed: number;
+  correct: number;
+  totalAttempts: number;
+}
+
+export interface AIExampleResult {
+  usageSummary: string;
+  collocations: string[];
+  examples: {
+    context: string;
+    zh: string;
+    py: string;
+    vi: string;
+  }[];
+  createdAt: string;
+}
+
+export interface UserSettings {
+  dailyNewGoal: number;
+  dailyReviewLimit: number;
+  studyOrder: 'hsk' | 'pdf';
+  hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = all
+  autoSpeak: boolean;
+  speechRate: number;
+  theme: 'light' | 'dark' | 'system';
+  aiProvider: 'gemini' | 'openai';
+  aiApiKey: string;
+  aiModel: string;
+}
+
+export interface AppBackupData {
+  version: number;
+  exportedAt: string;
+  settings: UserSettings;
+  progress: Record<number, CardProgress>;
+  dailyStats: Record<string, DailyStat>;
+  aiCache: Record<number, AIExampleResult>;
+}
