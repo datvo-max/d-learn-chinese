@@ -1,6 +1,6 @@
-# Hướng dẫn cấu hình Firebase (Đăng nhập Google & Giới hạn tối đa 2 máy)
+# Hướng dẫn cấu hình Firebase (Đăng nhập Google & Giới hạn tối đa 3 máy)
 
-Ứng dụng hoạt động hoàn toàn bình thường với **IndexedDB** ngay cả khi chưa cấu hình Firebase. Khi bạn muốn bật **Đăng nhập Google để đồng bộ tiến trình tối đa 2 máy**, làm theo 5 bước sau (miễn phí 100%):
+Ứng dụng hoạt động hoàn toàn bình thường với **IndexedDB** ngay cả khi chưa cấu hình Firebase. Khi bạn muốn bật **Đăng nhập Google để đồng bộ tiến trình tối đa 3 máy**, làm theo 5 bước sau (miễn phí 100%):
 
 ## Bước 1: Tạo Firebase Project
 1. Truy cập [Firebase Console](https://console.firebase.google.com/) → bấm **Add project** (tạo dự án mới, ví dụ `d-learn-chinese`).

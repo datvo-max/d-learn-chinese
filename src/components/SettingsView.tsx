@@ -106,7 +106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ) : (
               <Cloud className="h-4 w-4 text-teal-600 dark:text-teal-400" />
             )}
-            Tài khoản Google & Đồng bộ (Tối đa 2 máy)
+            Tài khoản Google & Đồng bộ (Tối đa 3 máy)
           </h2>
           {user && (
             <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-950 dark:text-teal-300">
@@ -116,7 +116,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ? 'Đã đồng bộ'
                 : cloudStatus === 'offline_pending'
                 ? 'Chờ mạng'
-                : `${devices.length}/2 máy`}
+                : `${devices.length}/3 máy`}
             </span>
           )}
         </div>
@@ -134,7 +134,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         ) : !user ? (
           <div className="mt-3 space-y-2.5">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Đăng nhập Google để đồng bộ tiến trình tối đa 2 thiết bị. Dữ liệu đã học trong <strong>IndexedDB</strong> của máy này sẽ được giữ lại và gộp tự động.
+              Đăng nhập vào tài khoản Google để lưu tiến trình học tập và đồng bộ giữa các thiết bị. Tiến trình đã học trước đó sẽ được đồng bộ tiếp tục.
             </p>
             <button
               onClick={handleLoginClick}
@@ -199,7 +199,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {/* Active devices (max 2) */}
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
-                <span>Thiết bị đang đăng nhập ({devices.length}/2)</span>
+                <span>Thiết bị đang đăng nhập ({devices.length}/3)</span>
               </div>
               <div className="space-y-2">
                 {devices.map((dev) => {
@@ -248,7 +248,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <label className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-              <span>Tự động xóa máy cũ nhất khi đăng nhập máy thứ 3</span>
+              <span>Tự động xóa máy cũ nhất khi đăng nhập máy thứ 4</span>
               <input
                 type="checkbox"
                 checked={autoEvictOldest}

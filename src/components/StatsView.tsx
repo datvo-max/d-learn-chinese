@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Flame, Award, Calendar, BarChart3, CheckCircle2 } from 'lucide-react';
-import type { CardProgress, DailyStat, VocabItem } from '../types/vocab';
+import { Flame, Award, Calendar, BarChart3, CheckCircle2, Zap } from 'lucide-react';
+import type { CardProgress, DailyStat, QuizStats, VocabItem } from '../types/vocab';
 import { addDays, getLocalDateStr } from '../utils/srs';
 import { HSK_COLORS } from '../utils/hskMeta';
 
@@ -8,10 +8,17 @@ interface StatsViewProps {
   vocab: VocabItem[];
   progress: Record<number, CardProgress>;
   dailyStats: Record<string, DailyStat>;
+  quizStats: QuizStats;
   streak: { current: number; best: number };
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({ vocab, progress, dailyStats, streak }) => {
+export const StatsView: React.FC<StatsViewProps> = ({
+  vocab,
+  progress,
+  dailyStats,
+  quizStats,
+  streak,
+}) => {
   const today = getLocalDateStr();
 
   const summary = useMemo(() => {
@@ -252,6 +259,42 @@ export const StatsView: React.FC<StatsViewProps> = ({ vocab, progress, dailyStat
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Quiz Stats Summary */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
+          <Zap className="h-4 w-4 text-amber-500" /> Thành tích Trắc nghiệm
+        </h3>
+        <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+          <div className="rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
+            <div className="text-base font-black text-teal-600 dark:text-teal-400">
+              {quizStats.totalQuizzes}
+            </div>
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Số lần</div>
+          </div>
+          <div className="rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
+            <div className="text-base font-black text-amber-600 dark:text-amber-400">
+              {quizStats.totalPoints}
+            </div>
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Điểm</div>
+          </div>
+          <div className="rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
+            <div className="text-base font-black text-emerald-600 dark:text-emerald-400">
+              {quizStats.totalQuestions > 0
+                ? Math.round((quizStats.totalCorrect / quizStats.totalQuestions) * 100)
+                : 0}
+              %
+            </div>
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Đúng</div>
+          </div>
+          <div className="rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
+            <div className="text-base font-black text-rose-600 dark:text-rose-400">
+              x{quizStats.bestCombo}
+            </div>
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Combo</div>
+          </div>
         </div>
       </div>
     </div>

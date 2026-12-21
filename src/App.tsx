@@ -7,6 +7,7 @@ import type {
   CloudSyncStatus,
   DailyStat,
   DeviceInfo,
+  QuizAttempt,
   Rating,
   UserSettings,
   VocabItem,
@@ -149,7 +150,7 @@ export function App() {
 
         if (check.evictedDeviceName) {
           setAudioWarning(
-            `Đã tự động đăng xuất thiết bị cũ (${check.evictedDeviceName}) theo giới hạn tối đa 2 máy.`
+            `Đã tự động đăng xuất thiết bị cũ (${check.evictedDeviceName}) theo giới hạn tối đa 3 máy.`
           );
         }
 
@@ -200,7 +201,7 @@ export function App() {
       setDevices([]);
       setCloudStatus('signed_out');
       setAudioWarning(
-        'Thiết bị này đã được xóa khỏi danh sách 2 máy đăng nhập. Dữ liệu đã học trên máy vẫn được giữ nguyên.'
+        'Thiết bị này đã được xóa khỏi danh sách 3 máy đăng nhập. Dữ liệu đã học trên máy vẫn được giữ nguyên.'
       );
       signOutGoogle().catch(() => {});
     });
@@ -500,6 +501,25 @@ export function App() {
     }));
   };
 
+  const handleRecordQuizAttempt = useCallback((attempt: QuizAttempt) => {
+    setState((prev) => {
+      const qs = prev.quizStats;
+      const runPct = attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
+      return {
+        ...prev,
+        quizStats: {
+          totalQuizzes: qs.totalQuizzes + 1,
+          totalQuestions: qs.totalQuestions + attempt.total,
+          totalCorrect: qs.totalCorrect + attempt.score,
+          totalPoints: qs.totalPoints + attempt.points,
+          bestScorePct: Math.max(qs.bestScorePct, runPct),
+          bestCombo: Math.max(qs.bestCombo, attempt.bestCombo),
+          history: [attempt, ...qs.history].slice(0, 30),
+        },
+      };
+    });
+  }, []);
+
   const handleExportBackup = () => {
     const payload = buildBackupPayload(state);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -625,10 +645,13 @@ export function App() {
             allVocab={vocab}
             progress={state.progress}
             aiCache={state.aiCache}
+            quizStats={state.quizStats}
             settings={state.settings}
             today={today}
             onRateCard={handleRateCard}
             onSaveAICache={handleSaveAICache}
+            onRecordQuizAttempt={handleRecordQuizAttempt}
+            onStudyWord={(w) => startFreshSession('flashcard', w)}
             onRequestExtraNew={handleRequestExtraNew}
             onGoSettings={() => setTab('settings')}
           />
@@ -651,6 +674,7 @@ export function App() {
             vocab={vocab}
             progress={state.progress}
             dailyStats={state.dailyStats}
+            quizStats={state.quizStats}
             streak={streak}
           />
         )}

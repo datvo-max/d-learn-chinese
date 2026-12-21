@@ -6,17 +6,24 @@ import {
   Sparkles,
   Loader2,
   CheckCircle2,
-  RotateCcw,
   Zap,
   Layers,
-  ChevronRight,
   MessageSquareQuote,
 } from 'lucide-react';
-import type { AIExampleResult, CardProgress, Rating, UserSettings, VocabItem } from '../types/vocab';
+import type {
+  AIExampleResult,
+  CardProgress,
+  QuizAttempt,
+  QuizStats,
+  Rating,
+  UserSettings,
+  VocabItem,
+} from '../types/vocab';
 import { previewIntervals } from '../utils/srs';
 import { speakChinese } from '../utils/speech';
 import { formatPosList, HSK_COLORS } from '../utils/hskMeta';
 import { generateAIExamples } from '../utils/aiHelper';
+import { QuizView } from './QuizView';
 
 interface StudySessionProps {
   mode: 'flashcard' | 'quiz';
@@ -25,10 +32,13 @@ interface StudySessionProps {
   allVocab: VocabItem[];
   progress: Record<number, CardProgress>;
   aiCache: Record<number, AIExampleResult>;
+  quizStats: QuizStats;
   settings: UserSettings;
   today: string;
   onRateCard: (word: VocabItem, rating: Rating, isNew: boolean) => void;
   onSaveAICache: (id: number, res: AIExampleResult) => void;
+  onRecordQuizAttempt: (attempt: QuizAttempt) => void;
+  onStudyWord: (word: VocabItem) => void;
   onRequestExtraNew: (count: number) => void;
   onGoSettings: () => void;
 }
@@ -40,10 +50,13 @@ export const StudySession: React.FC<StudySessionProps> = ({
   allVocab,
   progress,
   aiCache,
+  quizStats,
   settings,
   today,
   onRateCard,
   onSaveAICache,
+  onRecordQuizAttempt,
+  onStudyWord,
   onRequestExtraNew,
   onGoSettings,
 }) => {
@@ -51,12 +64,6 @@ export const StudySession: React.FC<StudySessionProps> = ({
   const [showFrontPinyin, setShowFrontPinyin] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
-
-  // Quiz state
-  const [quizIndex, setQuizIndex] = useState(0);
-  const [quizSelected, setQuizSelected] = useState<number | null>(null);
-  const [quizScore, setQuizScore] = useState(0);
-  const [quizSeed, setQuizSeed] = useState(0);
 
   const currentWord = queue[0];
   const currentProgress = currentWord ? progress[currentWord.id] : undefined;
@@ -97,39 +104,6 @@ export const StudySession: React.FC<StudySessionProps> = ({
     return previewIntervals(currentProgress, currentWord.id, today);
   }, [currentWord, currentProgress, today]);
 
-  // Quiz deck (10 questions from queue or learned/filtered words)
-  const quizQuestions = useMemo(() => {
-    const pool = queue.length >= 4
-      ? queue.slice(0, 10)
-      : allVocab.filter((v) => (settings.hskFilter === 0 ? true : v.hsk === settings.hskFilter)).slice(0, 10);
-
-    return pool.map((target, idx) => {
-      const distractors: VocabItem[] = [];
-      const sameHsk = allVocab.filter((v) => v.id !== target.id && v.hsk === target.hsk);
-      const source = sameHsk.length >= 10 ? sameHsk : allVocab;
-      let step = (target.id * 37 + idx * 13 + quizSeed * 7) % source.length;
-      while (distractors.length < 3) {
-        const cand = source[step % source.length];
-        if (cand.id !== target.id && !distractors.some((d) => d.id === cand.id)) {
-          distractors.push(cand);
-        }
-        step += 17;
-      }
-      const options = [target, ...distractors].sort(
-        (a, b) => ((a.id * 31 + idx + quizSeed) % 97) - ((b.id * 31 + idx + quizSeed) % 97)
-      );
-      return { target, options };
-    });
-  }, [queue, allVocab, settings.hskFilter, quizSeed]);
-
-  const currentQuiz = quizQuestions[quizIndex];
-
-  useEffect(() => {
-    if (mode === 'quiz' && currentQuiz && settings.autoSpeak) {
-      speakChinese(currentQuiz.target.hanzi, settings.speechRate, { userInitiated: false });
-    }
-  }, [mode, quizIndex, quizSeed]);
-
   const handleGenerateAI = async () => {
     if (!currentWord) return;
     if (!settings.aiApiKey.trim()) {
@@ -164,12 +138,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
           Flashcard ({queue.length})
         </button>
         <button
-          onClick={() => {
-            onModeChange('quiz');
-            setQuizIndex(0);
-            setQuizSelected(null);
-            setQuizScore(0);
-          }}
+          onClick={() => onModeChange('quiz')}
           className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
             mode === 'quiz'
               ? 'bg-white text-teal-700 shadow-sm dark:bg-slate-700 dark:text-teal-300'
@@ -195,113 +164,18 @@ export const StudySession: React.FC<StudySessionProps> = ({
 
   // QUIZ MODE UI
   if (mode === 'quiz') {
-    if (!currentQuiz) {
-      return (
-        <div>
-          {header}
-          <div className="rounded-3xl bg-white p-6 text-center shadow-sm dark:bg-slate-900">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-teal-500" />
-            <h2 className="mt-3 text-xl font-extrabold text-slate-900 dark:text-white">
-              Hoàn thành bài trắc nghiệm!
-            </h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Bạn trả lời đúng <span className="font-bold text-teal-600">{quizScore}/{quizQuestions.length}</span> câu.
-            </p>
-            <button
-              onClick={() => {
-                setQuizIndex(0);
-                setQuizSelected(null);
-                setQuizScore(0);
-                setQuizSeed((s) => s + 1);
-              }}
-              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-sm active:scale-95"
-            >
-              <RotateCcw className="h-4 w-4" /> Làm lượt mới
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    const answered = quizSelected !== null;
     return (
-      <div className="pb-6">
+      <div>
         {header}
-        <div className="mb-3 flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-          <span>Câu {quizIndex + 1}/{quizQuestions.length}</span>
-          <span>Đúng: {quizScore}</span>
-        </div>
-
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${HSK_COLORS[currentQuiz.target.hsk].badge}`}>
-            HSK {currentQuiz.target.hsk} · #{currentQuiz.target.id}
-          </span>
-          <button
-            onClick={() => speakChinese(currentQuiz.target.hanzi, settings.speechRate)}
-            className="mt-4 block w-full text-center"
-          >
-            <div className="font-hanzi text-5xl font-black tracking-wide text-slate-900 dark:text-white">
-              {currentQuiz.target.hanzi}
-            </div>
-            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-              <Volume2 className="h-3.5 w-3.5" />
-              {answered ? currentQuiz.target.pinyin : 'Chạm để nghe phát âm'}
-            </div>
-          </button>
-
-          <div className="mt-6 space-y-2.5 text-left">
-            {currentQuiz.options.map((opt) => {
-              const isCorrect = opt.id === currentQuiz.target.id;
-              const isChosen = quizSelected === opt.id;
-              let cls =
-                'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-teal-400 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-100';
-              if (answered) {
-                if (isCorrect) {
-                  cls = 'border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200';
-                } else if (isChosen) {
-                  cls = 'border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200';
-                } else {
-                  cls = 'border-slate-200 opacity-50 dark:border-slate-800';
-                }
-              }
-              return (
-                <button
-                  key={opt.id}
-                  disabled={answered}
-                  onClick={() => {
-                    setQuizSelected(opt.id);
-                    if (isCorrect) setQuizScore((s) => s + 1);
-                  }}
-                  className={`w-full rounded-2xl border p-3.5 text-sm font-semibold transition active:scale-[0.99] ${cls}`}
-                >
-                  {opt.meaning}
-                </button>
-              );
-            })}
-          </div>
-
-          {answered && (
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-left dark:border-slate-800">
-              <div className="rounded-2xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-                <div className="font-semibold text-teal-700 dark:text-teal-300">Ví dụ thực tế:</div>
-                <div className="mt-1 font-hanzi text-sm font-bold text-slate-900 dark:text-white">
-                  {currentQuiz.target.example.zh}
-                </div>
-                <div className="text-slate-500 dark:text-slate-400">{currentQuiz.target.example.py}</div>
-                <div className="mt-0.5 text-slate-700 dark:text-slate-200">{currentQuiz.target.example.vi}</div>
-              </div>
-              <button
-                onClick={() => {
-                  setQuizIndex((i) => i + 1);
-                  setQuizSelected(null);
-                }}
-                className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-teal-600 py-3.5 text-sm font-bold text-white active:scale-[0.98]"
-              >
-                Câu tiếp theo <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+        <QuizView
+          allVocab={allVocab}
+          queue={queue}
+          progress={progress}
+          settings={settings}
+          quizStats={quizStats}
+          onRecordQuizAttempt={onRecordQuizAttempt}
+          onStudyWord={onStudyWord}
+        />
       </div>
     );
   }

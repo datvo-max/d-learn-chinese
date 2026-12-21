@@ -14,11 +14,11 @@ import {
   onSnapshot,
   setDoc,
 } from 'firebase/firestore';
-import type { CardProgress, DailyStat, DeviceInfo, UserSettings } from '../types/vocab';
+import type { CardProgress, DailyStat, DeviceInfo, QuizAttempt, QuizStats, UserSettings } from '../types/vocab';
 import { auth, db, googleProvider, isFirebaseConfigured } from './firebase';
-import { DEFAULT_SETTINGS, type PersistedState } from './storage';
+import { DEFAULT_QUIZ_STATS, DEFAULT_SETTINGS, type PersistedState } from './storage';
 
-export const MAX_DEVICES = 2;
+export const MAX_DEVICES = 3;
 
 export function detectDeviceInfo(): { deviceName: string; platform: string } {
   if (typeof navigator === 'undefined') {
@@ -115,6 +115,26 @@ export function mergePersistedStates(
     ...(local.aiCache || {}),
   };
 
+  // Merge QuizStats cleanly by deduplicating attempt IDs
+  const localQ = local.quizStats || DEFAULT_QUIZ_STATS;
+  const cloudQ = cloud.quizStats || DEFAULT_QUIZ_STATS;
+  const attemptMap = new Map<string, QuizAttempt>();
+  for (const a of cloudQ.history || []) attemptMap.set(a.id, a);
+  for (const a of localQ.history || []) attemptMap.set(a.id, a);
+  const mergedHistory = Array.from(attemptMap.values())
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 30);
+
+  const mergedQuizStats: QuizStats = {
+    totalQuizzes: Math.max(localQ.totalQuizzes, cloudQ.totalQuizzes, mergedHistory.length),
+    totalQuestions: Math.max(localQ.totalQuestions, cloudQ.totalQuestions),
+    totalCorrect: Math.max(localQ.totalCorrect, cloudQ.totalCorrect),
+    totalPoints: Math.max(localQ.totalPoints, cloudQ.totalPoints),
+    bestScorePct: Math.max(localQ.bestScorePct, cloudQ.bestScorePct),
+    bestCombo: Math.max(localQ.bestCombo, cloudQ.bestCombo),
+    history: mergedHistory,
+  };
+
   // Keep user's local secret aiApiKey intact; merge general study settings cleanly
   const cloudSettings = (cloud.settings || {}) as Partial<UserSettings>;
   const mergedSettings: UserSettings = {
@@ -129,6 +149,7 @@ export function mergePersistedStates(
     progress: mergedProgress,
     dailyStats: mergedDailyStats,
     aiCache: mergedAiCache,
+    quizStats: mergedQuizStats,
   };
 }
 
@@ -139,6 +160,7 @@ function sanitizeForCloud(state: PersistedState) {
     progress: state.progress,
     dailyStats: state.dailyStats,
     aiCache: state.aiCache,
+    quizStats: state.quizStats,
     updatedAt: Date.now(),
   };
 }
@@ -257,7 +279,7 @@ export async function registerOrVerifyDevice(
     };
   }
 
-  // Exceeds MAX_DEVICES (2)
+  // Exceeds MAX_DEVICES (3)
   if (autoEvictOldest) {
     const firestore = db;
     const byOldest = [...existing].sort((a, b) => a.lastActiveAt - b.lastActiveAt);

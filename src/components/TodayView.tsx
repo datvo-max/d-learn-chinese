@@ -250,10 +250,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <Cloud className={`h-4 w-4 shrink-0 ${user ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`} />
           <div className="min-w-0 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
             {user
-              ? `Google Sync: ${user.email} (${deviceCount}/2 máy)`
+              ? `Google Sync: ${user.email} (${deviceCount}/3 máy)`
               : cloudStatus === 'unconfigured'
               ? 'Lưu cục bộ trên IndexedDB (chưa cấu hình Cloud)'
-              : 'Đăng nhập Google để đồng bộ tiến trình (tối đa 2 máy)'}
+              : 'Đăng nhập Google để đồng bộ tiến trình (tối đa 3 máy)'}
           </div>
         </div>
         <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />

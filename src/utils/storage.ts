@@ -1,4 +1,11 @@
-import type { AIExampleResult, AppBackupData, CardProgress, DailyStat, UserSettings } from '../types/vocab';
+import type {
+  AIExampleResult,
+  AppBackupData,
+  CardProgress,
+  DailyStat,
+  QuizStats,
+  UserSettings,
+} from '../types/vocab';
 
 const DB_NAME = 'hsk5000_srs_db';
 const DB_VERSION = 1;
@@ -18,11 +25,22 @@ export const DEFAULT_SETTINGS: UserSettings = {
   aiModel: 'gemini-2.5-flash',
 };
 
+export const DEFAULT_QUIZ_STATS: QuizStats = {
+  totalQuizzes: 0,
+  totalQuestions: 0,
+  totalCorrect: 0,
+  totalPoints: 0,
+  bestScorePct: 0,
+  bestCombo: 0,
+  history: [],
+};
+
 export interface PersistedState {
   settings: UserSettings;
   progress: Record<number, CardProgress>;
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
+  quizStats: QuizStats;
 }
 
 export const EMPTY_STATE: PersistedState = {
@@ -30,6 +48,7 @@ export const EMPTY_STATE: PersistedState = {
   progress: {},
   dailyStats: {},
   aiCache: {},
+  quizStats: DEFAULT_QUIZ_STATS,
 };
 
 function openDB(): Promise<IDBDatabase> {
@@ -66,6 +85,7 @@ export async function loadPersistedState(): Promise<PersistedState> {
         progress: data.progress || {},
         dailyStats: data.dailyStats || {},
         aiCache: data.aiCache || {},
+        quizStats: { ...DEFAULT_QUIZ_STATS, ...(data.quizStats || {}) },
       };
     }
   } catch {
@@ -81,6 +101,7 @@ export async function loadPersistedState(): Promise<PersistedState> {
         progress: parsed.progress || {},
         dailyStats: parsed.dailyStats || {},
         aiCache: parsed.aiCache || {},
+        quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
       };
     }
   } catch {
@@ -119,6 +140,7 @@ export function buildBackupPayload(state: PersistedState): AppBackupData {
     progress: state.progress,
     dailyStats: state.dailyStats,
     aiCache: state.aiCache,
+    quizStats: state.quizStats,
   };
 }
 
@@ -132,6 +154,7 @@ export function parseBackupPayload(jsonText: string): PersistedState {
     progress: parsed.progress || {},
     dailyStats: parsed.dailyStats || {},
     aiCache: parsed.aiCache || {},
+    quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
   };
 }
 

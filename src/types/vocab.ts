@@ -68,6 +68,33 @@ export interface UserSettings {
   aiModel: string;
 }
 
+export type QuizSource = 'learned' | 'new' | 'due' | 'all';
+
+export type QuizQuestionType = 'hanzi_to_vi' | 'vi_to_hanzi' | 'audio_to_vi';
+
+export interface QuizAttempt {
+  id: string;
+  date: string;
+  timestamp: number;
+  source: QuizSource;
+  hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  questionType: QuizQuestionType;
+  score: number;
+  total: number;
+  points: number;
+  bestCombo: number;
+}
+
+export interface QuizStats {
+  totalQuizzes: number;
+  totalQuestions: number;
+  totalCorrect: number;
+  totalPoints: number;
+  bestScorePct: number;
+  bestCombo: number;
+  history: QuizAttempt[];
+}
+
 export interface AppBackupData {
   version: number;
   exportedAt: string;
@@ -75,6 +102,7 @@ export interface AppBackupData {
   progress: Record<number, CardProgress>;
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
+  quizStats?: QuizStats;
 }
 
 export interface DeviceInfo {

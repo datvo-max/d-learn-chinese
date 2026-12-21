@@ -47,10 +47,10 @@ export const DeviceLimitModal: React.FC<DeviceLimitModalProps> = ({
           </div>
           <div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Đã đạt giới hạn tối đa 2 thiết bị
+              Đã đạt giới hạn tối đa 3 thiết bị
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Tài khoản <strong>{email}</strong> hiện đang đăng nhập trên 2 máy khác. Hãy chọn 1 máy để xóa phiên đăng nhập trước khi đồng bộ máy này (dữ liệu đã học trong IndexedDB vẫn được giữ nguyên).
+              Tài khoản <strong>{email}</strong> hiện đang đăng nhập trên 3 máy khác. Hãy chọn 1 máy để xóa phiên đăng nhập trước khi đồng bộ máy này (dữ liệu đã học trong IndexedDB vẫn được giữ nguyên).
             </p>
           </div>
         </div>
