@@ -12,8 +12,10 @@ interface TodayViewProps {
   settings: UserSettings;
   dueCount: number;
   newRemainingToday: number;
+  eligibleNewCount: number;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onStartStudy: (mode: 'flashcard' | 'quiz') => void;
+  onStartExtraStudy: (count: number) => void;
   onOpenGuide: () => void;
   user: User | null;
   cloudStatus: CloudSyncStatus;
@@ -29,8 +31,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   settings,
   dueCount,
   newRemainingToday,
+  eligibleNewCount,
   onUpdateSettings,
   onStartStudy,
+  onStartExtraStudy,
   onOpenGuide,
   user,
   cloudStatus,
@@ -47,6 +51,25 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const reviewPct = totalDueInDay > 0 ? Math.min(100, Math.round((todayStat.reviewed / totalDueInDay) * 100)) : 100;
 
   const totalQueueCount = dueCount + newRemainingToday;
+  const dailyGoalReached = todayStat.newLearned >= settings.dailyNewGoal;
+
+  let heroTitle = '';
+  let heroSubtitle = '';
+  if (totalQueueCount === 0) {
+    if (eligibleNewCount === 0 && dueCount === 0) {
+      heroTitle = 'Đã học hết nhóm từ này!';
+      heroSubtitle = 'Bạn đã hoàn thành toàn bộ từ vựng trong bộ lọc hiện tại.';
+    } else {
+      heroTitle = 'Hoàn thành xuất sắc!';
+      heroSubtitle = `Đã đạt chỉ tiêu hôm nay (${todayStat.newLearned} từ mới · ${todayStat.reviewed} từ ôn).`;
+    }
+  } else if (dailyGoalReached && dueCount === 0) {
+    heroTitle = `Đã đạt chỉ tiêu! Còn ${newRemainingToday} thẻ học thêm`;
+    heroSubtitle = `Hôm nay đã học ${todayStat.newLearned} từ mới · đang học thêm`;
+  } else {
+    heroTitle = `Còn ${totalQueueCount} thẻ chờ bạn`;
+    heroSubtitle = `${dueCount} từ đến hạn ôn · ${newRemainingToday} từ mới`;
+  }
 
   return (
     <div className="space-y-4 pb-6">
@@ -59,12 +82,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Mục tiêu hôm nay
             </p>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
-              {totalQueueCount > 0 ? `Còn ${totalQueueCount} thẻ chờ bạn` : 'Hoàn thành xuất sắc!'}
+              {heroTitle}
             </h1>
             <p className="mt-1 text-sm text-teal-50/90">
-              {totalQueueCount > 0
-                ? `${dueCount} từ đến hạn ôn · ${newRemainingToday} từ mới`
-                : 'Bạn đã xử lý hết từ mới và từ ôn tập hôm nay.'}
+              {heroSubtitle}
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-center rounded-2xl bg-white/15 px-3 py-2 backdrop-blur-sm">
@@ -116,11 +137,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
         {/* Primary Action Buttons */}
         <div className="mt-5 flex gap-2.5">
           <button
-            onClick={() => onStartStudy('flashcard')}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm font-bold text-teal-800 shadow-md transition active:scale-[0.98]"
+            onClick={() =>
+              totalQueueCount > 0 ? onStartStudy('flashcard') : onStartExtraStudy(10)
+            }
+            disabled={totalQueueCount === 0 && eligibleNewCount === 0}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm font-bold text-teal-800 shadow-md transition active:scale-[0.98] disabled:opacity-60"
           >
             <Play className="h-4 w-4 fill-teal-800" />
-            {totalQueueCount > 0 ? 'Bắt đầu học thẻ' : 'Học thêm từ mới'}
+            {totalQueueCount > 0
+              ? dailyGoalReached && dueCount === 0
+                ? 'Tiếp tục học thêm'
+                : 'Bắt đầu học thẻ'
+              : 'Học thêm 10 từ mới'}
           </button>
           <button
             onClick={() => onStartStudy('quiz')}

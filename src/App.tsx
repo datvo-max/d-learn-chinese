@@ -60,7 +60,7 @@ export function App() {
 
   const [tab, setTab] = useState<Tab>('today');
   const [studyMode, setStudyMode] = useState<'flashcard' | 'quiz'>('flashcard');
-  const [extraNewAllowance, setExtraNewAllowance] = useState(0);
+  const [extraBatch, setExtraBatch] = useState<{ date: string; target: number } | null>(null);
   const [sessionQueueIds, setSessionQueueIds] = useState<number[] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [audioWarning, setAudioWarning] = useState('');
@@ -83,7 +83,30 @@ export function App() {
   const skipNextPushRef = useRef(false);
   const pendingPushRef = useRef(false);
 
-  const today = getLocalDateStr();
+  const [today, setToday] = useState<string>(() => getLocalDateStr());
+
+  // Keep local date fresh across midnight on long-running mobile PWA sessions
+  useEffect(() => {
+    const checkDate = () => {
+      const current = getLocalDateStr();
+      setToday((prev) => {
+        if (prev !== current) {
+          setExtraBatch(null);
+          setSessionQueueIds(null);
+          return current;
+        }
+        return prev;
+      });
+    };
+    const timer = window.setInterval(checkDate, 60000);
+    window.addEventListener('focus', checkDate);
+    document.addEventListener('visibilitychange', checkDate);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkDate);
+      document.removeEventListener('visibilitychange', checkDate);
+    };
+  }, []);
 
   // Listen for speech playback failures (e.g. muted/silent mode/blocked audio)
   useEffect(() => {
@@ -387,6 +410,9 @@ export function App() {
   const streak = useMemo(() => calculateStreak(state.dailyStats, today), [state.dailyStats, today]);
 
   // Calculate due review items & eligible new items
+  const activeExtraTarget = extraBatch?.date === today ? extraBatch.target : 0;
+  const effectiveNewGoal = Math.max(state.settings.dailyNewGoal, activeExtraTarget);
+
   const { dueItems, newItemsPool, newRemainingToday } = useMemo(() => {
     const due: VocabItem[] = [];
     const newPool: VocabItem[] = [];
@@ -419,13 +445,13 @@ export function App() {
     });
 
     const cappedDue = due.slice(0, state.settings.dailyReviewLimit);
-    const remainingNew = Math.max(0, state.settings.dailyNewGoal - todayStat.newLearned) + extraNewAllowance;
+    const remainingNew = Math.max(0, effectiveNewGoal - todayStat.newLearned);
     return {
       dueItems: cappedDue,
       newItemsPool: newPool,
       newRemainingToday: Math.min(newPool.length, remainingNew),
     };
-  }, [vocab, state.progress, state.settings, today, todayStat.newLearned, extraNewAllowance]);
+  }, [vocab, state.progress, state.settings, today, todayStat.newLearned, effectiveNewGoal]);
 
   // Build active study queue
   const activeQueue = useMemo(() => {
@@ -469,6 +495,9 @@ export function App() {
       updatedAt: now,
     }));
     // Reset session queue if order/filter changes while not actively studying
+    if (patch.dailyNewGoal !== undefined) {
+      setExtraBatch(null);
+    }
     if (patch.studyOrder !== undefined || patch.hskFilter !== undefined || patch.dailyNewGoal !== undefined) {
       setSessionQueueIds(null);
     }
@@ -519,10 +548,28 @@ export function App() {
   );
 
   const handleRequestExtraNew = (count: number) => {
-    setExtraNewAllowance((x) => x + count);
+    const currentCeiling = Math.max(
+      state.settings.dailyNewGoal,
+      todayStat.newLearned,
+      activeExtraTarget
+    );
+    setExtraBatch({ date: today, target: currentCeiling + count });
     const alreadyIds = new Set(activeQueue.map((w) => w.id));
     const extra = newItemsPool.filter((w) => !alreadyIds.has(w.id)).slice(0, count);
     setSessionQueueIds([...activeQueue.map((w) => w.id), ...extra.map((w) => w.id)]);
+  };
+
+  const handleStartExtraFromToday = (count: number) => {
+    const currentCeiling = Math.max(
+      state.settings.dailyNewGoal,
+      todayStat.newLearned,
+      activeExtraTarget
+    );
+    setExtraBatch({ date: today, target: currentCeiling + count });
+    const nextIds = [...dueItems.map((x) => x.id), ...newItemsPool.slice(0, count).map((x) => x.id)];
+    setSessionQueueIds(nextIds);
+    setStudyMode('flashcard');
+    setTab('study');
   };
 
   const handleSaveAICache = (id: number, res: AIExampleResult) => {
@@ -582,7 +629,7 @@ export function App() {
     };
     setState(nextResetState);
     stateRef.current = nextResetState;
-    setExtraNewAllowance(0);
+    setExtraBatch(null);
     setSessionQueueIds(null);
     if (user && deviceId && deviceAuthorized) {
       skipNextPushRef.current = true;
@@ -670,8 +717,10 @@ export function App() {
             settings={state.settings}
             dueCount={dueItems.length}
             newRemainingToday={newRemainingToday}
+            eligibleNewCount={newItemsPool.length}
             onUpdateSettings={handleUpdateSettings}
             onStartStudy={(m) => startFreshSession(m)}
+            onStartExtraStudy={handleStartExtraFromToday}
             onOpenGuide={() => setGuideOpen(true)}
             user={user}
             cloudStatus={cloudStatus}
