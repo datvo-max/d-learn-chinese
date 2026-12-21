@@ -67,7 +67,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
     setFlipped(false);
     setAiError('');
     if (mode === 'flashcard' && currentWord && settings.autoSpeak) {
-      speakChinese(currentWord.hanzi, settings.speechRate);
+      speakChinese(currentWord.hanzi, settings.speechRate, { userInitiated: false });
     }
   }, [currentWord?.id, mode]);
 
@@ -82,10 +82,10 @@ export const StudySession: React.FC<StudySessionProps> = ({
       } else if (e.key.toLowerCase() === 'a') {
         speakChinese(currentWord.hanzi, settings.speechRate);
       } else if (flipped) {
-        if (e.key === '1') onRateCard(currentWord, 1, isNewCard);
-        if (e.key === '2') onRateCard(currentWord, 3, isNewCard);
-        if (e.key === '3') onRateCard(currentWord, 4, isNewCard);
-        if (e.key === '4') onRateCard(currentWord, 5, isNewCard);
+        if (e.key === '1') onRateCard(currentWord, 5, isNewCard);
+        if (e.key === '2') onRateCard(currentWord, 4, isNewCard);
+        if (e.key === '3') onRateCard(currentWord, 3, isNewCard);
+        if (e.key === '4') onRateCard(currentWord, 1, isNewCard);
       }
     };
     window.addEventListener('keydown', handler);
@@ -126,7 +126,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
 
   useEffect(() => {
     if (mode === 'quiz' && currentQuiz && settings.autoSpeak) {
-      speakChinese(currentQuiz.target.hanzi, settings.speechRate);
+      speakChinese(currentQuiz.target.hanzi, settings.speechRate, { userInitiated: false });
     }
   }, [mode, quizIndex, quizSeed]);
 
@@ -344,7 +344,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
   const aiResult = aiCache[currentWord.id];
 
   return (
-    <div className="flex flex-col pb-4">
+    <div className="flex flex-col pb-24">
       {header}
 
       {/* Card Container */}
@@ -569,49 +569,51 @@ export const StudySession: React.FC<StudySessionProps> = ({
         )}
       </div>
 
-      {/* Bottom Action Bar */}
-      <div className="mt-4">
-        {!flipped ? (
-          <button
-            onClick={() => setFlipped(true)}
-            className="w-full rounded-2xl bg-teal-600 py-4 text-base font-extrabold text-white shadow-lg shadow-teal-600/20 transition active:scale-[0.98]"
-          >
-            Xem đáp án & Ví dụ thực tế
-          </button>
-        ) : (
-          intervals && (
-            <div className="grid grid-cols-4 gap-2">
-              <button
-                onClick={() => onRateCard(currentWord, 1, isNewCard)}
-                className="flex flex-col items-center rounded-2xl border border-rose-200 bg-rose-50 px-2 py-3 text-rose-700 transition active:scale-95 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
-              >
-                <span className="text-sm font-extrabold">Quên</span>
-                <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[1]}</span>
-              </button>
-              <button
-                onClick={() => onRateCard(currentWord, 3, isNewCard)}
-                className="flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50 px-2 py-3 text-amber-800 transition active:scale-95 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
-              >
-                <span className="text-sm font-extrabold">Khó</span>
-                <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[3]}</span>
-              </button>
-              <button
-                onClick={() => onRateCard(currentWord, 4, isNewCard)}
-                className="flex flex-col items-center rounded-2xl border border-emerald-200 bg-emerald-50 px-2 py-3 text-emerald-800 transition active:scale-95 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
-              >
-                <span className="text-sm font-extrabold">Tốt</span>
-                <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[4]}</span>
-              </button>
-              <button
-                onClick={() => onRateCard(currentWord, 5, isNewCard)}
-                className="flex flex-col items-center rounded-2xl border border-sky-200 bg-sky-50 px-2 py-3 text-sky-800 transition active:scale-95 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300"
-              >
-                <span className="text-sm font-extrabold">Dễ</span>
-                <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[5]}</span>
-              </button>
-            </div>
-          )
-        )}
+      {/* Bottom Action Bar anchored directly above bottom nav */}
+      <div className="fixed left-0 right-0 bottom-[var(--nav-height)] z-20 border-t border-slate-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto max-w-xl">
+          {!flipped ? (
+            <button
+              onClick={() => setFlipped(true)}
+              className="w-full rounded-2xl bg-teal-600 py-3.5 text-base font-extrabold text-white shadow-md shadow-teal-600/20 transition active:scale-[0.98]"
+            >
+              Xem đáp án & Ví dụ thực tế
+            </button>
+          ) : (
+            intervals && (
+              <div className="grid grid-cols-4 gap-2">
+                <button
+                  onClick={() => onRateCard(currentWord, 5, isNewCard)}
+                  className="flex flex-col items-center rounded-2xl border border-sky-200 bg-sky-50 px-1.5 py-2.5 text-sky-800 transition active:scale-95 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300"
+                >
+                  <span className="text-sm font-extrabold">Dễ</span>
+                  <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[5]}</span>
+                </button>
+                <button
+                  onClick={() => onRateCard(currentWord, 4, isNewCard)}
+                  className="flex flex-col items-center rounded-2xl border border-emerald-200 bg-emerald-50 px-1.5 py-2.5 text-emerald-800 transition active:scale-95 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                >
+                  <span className="text-sm font-extrabold">Tốt</span>
+                  <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[4]}</span>
+                </button>
+                <button
+                  onClick={() => onRateCard(currentWord, 3, isNewCard)}
+                  className="flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50 px-1.5 py-2.5 text-amber-800 transition active:scale-95 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
+                >
+                  <span className="text-sm font-extrabold">Khó</span>
+                  <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[3]}</span>
+                </button>
+                <button
+                  onClick={() => onRateCard(currentWord, 1, isNewCard)}
+                  className="flex flex-col items-center rounded-2xl border border-rose-200 bg-rose-50 px-1.5 py-2.5 text-rose-700 transition active:scale-95 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
+                >
+                  <span className="text-sm font-extrabold">Quên</span>
+                  <span className="mt-0.5 text-[10px] font-medium opacity-80">{intervals[1]}</span>
+                </button>
+              </div>
+            )
+          )}
+        </div>
       </div>
     </div>
   );

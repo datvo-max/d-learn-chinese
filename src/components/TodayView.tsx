@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap } from 'lucide-react';
+import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight } from 'lucide-react';
 import type { CardProgress, DailyStat, UserSettings, VocabItem } from '../types/vocab';
 import { HSK_COLORS } from '../utils/hskMeta';
 
@@ -13,6 +13,7 @@ interface TodayViewProps {
   newRemainingToday: number;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onStartStudy: (mode: 'flashcard' | 'quiz') => void;
+  onOpenGuide: () => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
@@ -25,6 +26,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   newRemainingToday,
   onUpdateSettings,
   onStartStudy,
+  onOpenGuide,
 }) => {
   const learnedTotal = Object.values(progress).filter((p) => p.repetitions > 0).length;
   const masteredTotal = Object.values(progress).filter((p) => p.state === 'mastered').length;
@@ -208,6 +210,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Guide & Study Principles Card */}
+      <button
+        onClick={onOpenGuide}
+        className="flex w-full items-center justify-between gap-3 rounded-3xl border border-teal-200/80 bg-teal-50/70 p-4 text-left shadow-xs transition active:scale-[0.99] dark:border-teal-900/60 dark:bg-teal-950/30"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-teal-600 text-white">
+            <HelpCircle className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-sm font-extrabold text-teal-900 dark:text-teal-200">
+              Hướng dẫn & Nguyên tắc học SM-2
+            </div>
+            <div className="mt-0.5 text-xs text-teal-700/90 dark:text-teal-300/80">
+              Cách dùng 4 nút Dễ/Tốt/Khó/Quên & mẹo ghi nhớ 5.078 từ
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-teal-600 dark:text-teal-400" />
+      </button>
     </div>
   );
 };

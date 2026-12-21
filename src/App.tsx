@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Home, Layers, BookOpen, BarChart2, Settings } from 'lucide-react';
+import { Home, Layers, BookOpen, BarChart2, Settings, HelpCircle, VolumeX, X } from 'lucide-react';
 import type {
   AIExampleResult,
   CardProgress,
@@ -22,6 +22,8 @@ import { StudySession } from './components/StudySession';
 import { VocabBrowser } from './components/VocabBrowser';
 import { StatsView } from './components/StatsView';
 import { SettingsView } from './components/SettingsView';
+import { GuideModal } from './components/GuideModal';
+import { subscribeSpeechIssue } from './utils/speech';
 
 type Tab = 'today' | 'study' | 'vocab' | 'stats' | 'settings';
 
@@ -37,8 +39,24 @@ export function App() {
   const [studyMode, setStudyMode] = useState<'flashcard' | 'quiz'>('flashcard');
   const [extraNewAllowance, setExtraNewAllowance] = useState(0);
   const [sessionQueueIds, setSessionQueueIds] = useState<number[] | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [audioWarning, setAudioWarning] = useState('');
 
   const today = getLocalDateStr();
+
+  // Listen for speech playback failures (e.g. muted/silent mode/blocked audio)
+  useEffect(() => {
+    const unsub = subscribeSpeechIssue((msg) => {
+      setAudioWarning(msg);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!audioWarning) return;
+    const t = window.setTimeout(() => setAudioWarning(''), 6500);
+    return () => window.clearTimeout(t);
+  }, [audioWarning]);
 
   // Load vocabulary JSON + persisted state
   useEffect(() => {
@@ -300,9 +318,9 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Top Compact Bar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/85 px-4 py-3 backdrop-blur-md pt-safe dark:border-slate-800/80 dark:bg-slate-900/85">
-        <div className="mx-auto flex max-w-xl items-center justify-between">
+      {/* Top Compact Bar - solid background avoids iOS Chrome PWA status bar haze */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white px-4 pb-3 pt-safe dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-600 font-hanzi text-base font-black text-white">
               汉
@@ -313,14 +331,41 @@ export function App() {
             </div>
           </div>
 
-          <div className="text-right text-xs font-bold text-teal-700 dark:text-teal-400">
-            {todayStat.newLearned}/{state.settings.dailyNewGoal} mới · {todayStat.reviewed} ôn
+          <div className="flex items-center gap-2">
+            <div className="text-right text-xs font-bold text-teal-700 dark:text-teal-400">
+              {todayStat.newLearned}/{state.settings.dailyNewGoal} mới · {todayStat.reviewed} ôn
+            </div>
+            <button
+              onClick={() => setGuideOpen(true)}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition active:scale-95 dark:bg-slate-800 dark:text-slate-300"
+              title="Hướng dẫn & Nguyên tắc học"
+              aria-label="Hướng dẫn & Nguyên tắc học"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </header>
 
+      {/* Audio Warning Toast */}
+      {audioWarning && (
+        <div className="fixed left-4 right-4 top-20 z-40 mx-auto max-w-lg">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950 shadow-lg dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            <VolumeX className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span className="flex-1 leading-relaxed">{audioWarning}</span>
+            <button
+              onClick={() => setAudioWarning('')}
+              className="rounded-lg p-1 text-amber-700 hover:bg-amber-200/60 dark:text-amber-300"
+              aria-label="Đóng thông báo"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      <main className="mx-auto max-w-xl px-4 pb-24 pt-4">
+      <main className={`mx-auto max-w-xl px-4 pt-4 ${tab === 'study' ? 'pb-36' : 'pb-24'}`}>
         {tab === 'today' && (
           <TodayView
             vocab={vocab}
@@ -332,6 +377,7 @@ export function App() {
             newRemainingToday={newRemainingToday}
             onUpdateSettings={handleUpdateSettings}
             onStartStudy={(m) => startFreshSession(m)}
+            onOpenGuide={() => setGuideOpen(true)}
           />
         )}
 
@@ -385,7 +431,7 @@ export function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur-md pb-safe dark:border-slate-800 dark:bg-slate-900/95">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 h-[var(--nav-height)] border-t border-slate-200 bg-white pb-safe dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-xl items-center justify-around px-1 pt-2">
           {(
             [
@@ -420,6 +466,8 @@ export function App() {
           })}
         </div>
       </nav>
+
+      <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

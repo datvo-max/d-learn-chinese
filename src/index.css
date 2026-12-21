@@ -2,6 +2,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --nav-height: calc(3.35rem + max(0.75rem, env(safe-area-inset-bottom)));
+}
+
 @layer base {
   html {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -18,10 +22,10 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 .pt-safe {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-top: calc(0.75rem + env(safe-area-inset-top));
 }
 
-/* Card flip & smooth micro-interactions */
+/* Hide scrollbars on horizontal chip strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
