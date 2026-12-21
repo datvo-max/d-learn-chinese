@@ -692,6 +692,7 @@ export function App() {
     const nextResetState: PersistedState = {
       ...EMPTY_STATE,
       settings: stateRef.current.settings,
+      feedbackLog: stateRef.current.feedbackLog || [],
       settingsUpdatedAt: stateRef.current.settingsUpdatedAt || now,
       updatedAt: now,
       resetAt: now,

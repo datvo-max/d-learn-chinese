@@ -136,6 +136,17 @@ export function mergePersistedStates(
   const cloudUpdatedTs = cloud.updatedAt || 0;
   const mergedResetTs = Math.max(localResetTs, cloudResetTs);
 
+  // Merge feedbackLog cleanly across devices (never wiped by learning-progress reset)
+  const fbMap = new Map<string, VocabFeedbackItem>();
+  for (const fb of cloud.feedbackLog || []) fbMap.set(fb.id, fb);
+  for (const fb of local.feedbackLog || []) {
+    const prev = fbMap.get(fb.id);
+    fbMap.set(fb.id, prev ? { ...fb, syncedToSheet: fb.syncedToSheet || prev.syncedToSheet } : fb);
+  }
+  const mergedFeedbackLog = Array.from(fbMap.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 100);
+
   const hasCoreFields = cloud.progress !== undefined || cloud.resetAt !== undefined;
 
   // If Cloud performed a full reset strictly newer than Local's last edit, honor Cloud reset
@@ -146,6 +157,7 @@ export function mergePersistedStates(
       dailyStats: cloud.dailyStats || {},
       aiCache: cloud.aiCache || {},
       quizStats: cloud.quizStats || DEFAULT_QUIZ_STATS,
+      feedbackLog: mergedFeedbackLog,
       settingsUpdatedAt: mergedSettingsTs,
       updatedAt: Math.max(cloudUpdatedTs, cloudResetTs),
       resetAt: mergedResetTs,
@@ -157,6 +169,7 @@ export function mergePersistedStates(
     return {
       ...local,
       settings: mergedSettings,
+      feedbackLog: mergedFeedbackLog,
       settingsUpdatedAt: mergedSettingsTs,
       resetAt: mergedResetTs,
     };
@@ -218,17 +231,6 @@ export function mergePersistedStates(
     bestCombo: Math.max(localQ.bestCombo, cloudQ.bestCombo),
     history: mergedHistory,
   };
-
-  // Merge feedbackLog cleanly by deduplicating ID and preserving syncedToSheet=true
-  const fbMap = new Map<string, VocabFeedbackItem>();
-  for (const fb of cloud.feedbackLog || []) fbMap.set(fb.id, fb);
-  for (const fb of local.feedbackLog || []) {
-    const prev = fbMap.get(fb.id);
-    fbMap.set(fb.id, prev ? { ...fb, syncedToSheet: fb.syncedToSheet || prev.syncedToSheet } : fb);
-  }
-  const mergedFeedbackLog = Array.from(fbMap.values())
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 100);
 
   return {
     settings: mergedSettings,
