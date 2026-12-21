@@ -453,9 +453,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Các góp ý sửa nghĩa hoặc ví dụ được tự động gửi đi và chỉ lưu lịch sử riêng cho tài khoản của bạn.
-        </p>
 
         {feedbackLog.length > 0 ? (
           <div className="mt-3 max-h-48 space-y-1.5 overflow-y-auto rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
