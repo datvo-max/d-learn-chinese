@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Volume2,
   Download,
@@ -10,12 +11,29 @@ import {
   Monitor,
   Target,
   Check,
+  Cloud,
+  CloudOff,
+  LogOut,
+  Smartphone,
+  Laptop,
+  RefreshCw,
 } from 'lucide-react';
-import type { UserSettings } from '../types/vocab';
+import type { CloudSyncStatus, DeviceInfo, UserSettings } from '../types/vocab';
 import { speakChinese } from '../utils/speech';
 
 interface SettingsViewProps {
   settings: UserSettings;
+  user: User | null;
+  cloudStatus: CloudSyncStatus;
+  cloudError: string;
+  devices: DeviceInfo[];
+  currentDeviceId: string;
+  autoEvictOldest: boolean;
+  onGoogleLogin: () => Promise<void>;
+  onGoogleLogout: () => Promise<void>;
+  onSyncNow: () => Promise<void>;
+  onRemoveDevice: (deviceId: string) => Promise<void>;
+  onToggleAutoEvict: (enabled: boolean) => Promise<void>;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onExportBackup: () => void;
   onImportBackup: (file: File) => Promise<void>;
@@ -24,6 +42,17 @@ interface SettingsViewProps {
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
+  user,
+  cloudStatus,
+  cloudError,
+  devices,
+  currentDeviceId,
+  autoEvictOldest,
+  onGoogleLogin,
+  onGoogleLogout,
+  onSyncNow,
+  onRemoveDevice,
+  onToggleAutoEvict,
   onUpdateSettings,
   onExportBackup,
   onImportBackup,
@@ -32,6 +61,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [msg, setMsg] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const handleLoginClick = async () => {
+    setAuthBusy(true);
+    try {
+      await onGoogleLogin();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Không thể đăng nhập Google.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -55,6 +96,169 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button onClick={() => setMsg('')} className="underline">Đóng</button>
         </div>
       )}
+
+      {/* Google Account & Max 2 Devices Cloud Sync */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+            {cloudStatus === 'unconfigured' || !user ? (
+              <CloudOff className="h-4 w-4 text-slate-400" />
+            ) : (
+              <Cloud className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+            )}
+            Tài khoản Google & Đồng bộ (Tối đa 2 máy)
+          </h2>
+          {user && (
+            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+              {cloudStatus === 'syncing'
+                ? 'Đang đồng bộ...'
+                : cloudStatus === 'synced'
+                ? 'Đã đồng bộ'
+                : cloudStatus === 'offline_pending'
+                ? 'Chờ mạng'
+                : `${devices.length}/2 máy`}
+            </span>
+          )}
+        </div>
+
+        {cloudError && (
+          <div className="mt-2.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+            {cloudError}
+          </div>
+        )}
+
+        {cloudStatus === 'unconfigured' ? (
+          <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+            Chưa cấu hình biến môi trường Firebase (`VITE_FIREBASE_*`). Dữ liệu học hiện tại vẫn được lưu an toàn trên <strong>IndexedDB</strong> của máy này; sau khi thêm cấu hình Firebase trên Vercel, nút đăng nhập Google sẽ kích hoạt ngay và tự gộp dữ liệu cũ.
+          </div>
+        ) : !user ? (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Đăng nhập Google để đồng bộ tiến trình tối đa 2 thiết bị. Dữ liệu đã học trong <strong>IndexedDB</strong> của máy này sẽ được giữ lại và gộp tự động.
+            </p>
+            <button
+              onClick={handleLoginClick}
+              disabled={authBusy}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white py-3 text-xs font-extrabold text-slate-800 shadow-xs transition active:scale-[0.98] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+              </svg>
+              {authBusy ? 'Đang kết nối Google...' : 'Đăng nhập bằng tài khoản Google'}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {/* Signed-in user profile row */}
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/70">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || 'Avatar'}
+                    className="h-9 w-9 shrink-0 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">
+                    {(user.displayName || user.email || 'U')[0].toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    {user.displayName || 'Người dùng Google'}
+                  </div>
+                  <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    {user.email}
+                  </div>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  onClick={() => onSyncNow()}
+                  disabled={cloudStatus === 'syncing'}
+                  className="flex items-center gap-1 rounded-xl bg-teal-600 px-2.5 py-1.5 text-[11px] font-bold text-white active:scale-95 disabled:opacity-60"
+                  title="Đồng bộ ngay"
+                >
+                  <RefreshCw className={`h-3 w-3 ${cloudStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  Đồng bộ
+                </button>
+                <button
+                  onClick={() => onGoogleLogout()}
+                  className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  title="Đăng xuất (vẫn giữ dữ liệu trên máy)"
+                >
+                  <LogOut className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* Active devices (max 2) */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                <span>Thiết bị đang đăng nhập ({devices.length}/2)</span>
+              </div>
+              <div className="space-y-2">
+                {devices.map((dev) => {
+                  const isCurrent = dev.deviceId === currentDeviceId;
+                  const isMobile = /iPhone|iPad|Android/i.test(dev.platform || dev.deviceName);
+                  const DevIcon = isMobile ? Smartphone : Laptop;
+                  return (
+                    <div
+                      key={dev.deviceId}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 px-3 py-2 dark:border-slate-800"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <DevIcon className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {dev.deviceName}
+                            </span>
+                            {isCurrent && (
+                              <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                Máy này
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            Hoạt động:{' '}
+                            {new Date(dev.lastActiveAt).toLocaleString('vi-VN', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => onRemoveDevice(dev.deviceId)}
+                        className="shrink-0 rounded-xl bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 active:scale-95 dark:bg-rose-950/60 dark:text-rose-300"
+                      >
+                        {isCurrent ? 'Đăng xuất' : 'Xóa máy'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+              <span>Tự động xóa máy cũ nhất khi đăng nhập máy thứ 3</span>
+              <input
+                type="checkbox"
+                checked={autoEvictOldest}
+                onChange={(e) => onToggleAutoEvict(e.target.checked)}
+                className="h-4 w-4 shrink-0 rounded accent-teal-600"
+              />
+            </label>
+          </div>
+        )}
+      </div>
 
       {/* Daily Goal Settings */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">

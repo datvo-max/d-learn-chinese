@@ -134,3 +134,64 @@ export function parseBackupPayload(jsonText: string): PersistedState {
     aiCache: parsed.aiCache || {},
   };
 }
+
+const LS_DEVICE_ID_KEY = 'hsk5000_device_id';
+const IDB_DEVICE_ID_KEY = 'device_id';
+
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'dev-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+}
+
+/**
+ * Keeps a persistent device ID in both localStorage and IndexedDB without touching user learning data ('main').
+ */
+export async function getOrCreateDeviceId(): Promise<string> {
+  let id: string | null = null;
+  try {
+    id = localStorage.getItem(LS_DEVICE_ID_KEY);
+  } catch {
+    // ignore
+  }
+
+  if (!id) {
+    try {
+      const db = await openDB();
+      const stored = await new Promise<string | undefined>((resolve, reject) => {
+        const tx = db.transaction(STORE_STATE, 'readonly');
+        const req = tx.objectStore(STORE_STATE).get(IDB_DEVICE_ID_KEY);
+        req.onsuccess = () => resolve(req.result as string | undefined);
+        req.onerror = () => reject(req.error);
+      });
+      if (stored) id = stored;
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!id) {
+    id = generateUUID();
+  }
+
+  try {
+    localStorage.setItem(LS_DEVICE_ID_KEY, id);
+  } catch {
+    // ignore
+  }
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_STATE, 'readwrite');
+      tx.objectStore(STORE_STATE).put(id, IDB_DEVICE_ID_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore
+  }
+
+  return id;
+}
+

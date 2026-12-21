@@ -1,6 +1,7 @@
 import React from 'react';
-import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight } from 'lucide-react';
-import type { CardProgress, DailyStat, UserSettings, VocabItem } from '../types/vocab';
+import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight, Cloud } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import type { CardProgress, CloudSyncStatus, DailyStat, UserSettings, VocabItem } from '../types/vocab';
 import { HSK_COLORS } from '../utils/hskMeta';
 
 interface TodayViewProps {
@@ -14,6 +15,10 @@ interface TodayViewProps {
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onStartStudy: (mode: 'flashcard' | 'quiz') => void;
   onOpenGuide: () => void;
+  user: User | null;
+  cloudStatus: CloudSyncStatus;
+  deviceCount: number;
+  onOpenAccountSettings: () => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
@@ -27,6 +32,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onUpdateSettings,
   onStartStudy,
   onOpenGuide,
+  user,
+  cloudStatus,
+  deviceCount,
+  onOpenAccountSettings,
 }) => {
   const learnedTotal = Object.values(progress).filter((p) => p.repetitions > 0).length;
   const masteredTotal = Object.values(progress).filter((p) => p.state === 'mastered').length;
@@ -230,6 +239,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-teal-600 dark:text-teal-400" />
+      </button>
+
+      {/* Google Sync Status Strip */}
+      <button
+        onClick={onOpenAccountSettings}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-xs transition active:scale-[0.99] dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Cloud className={`h-4 w-4 shrink-0 ${user ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`} />
+          <div className="min-w-0 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+            {user
+              ? `Google Sync: ${user.email} (${deviceCount}/2 máy)`
+              : cloudStatus === 'unconfigured'
+              ? 'Lưu cục bộ trên IndexedDB (chưa cấu hình Cloud)'
+              : 'Đăng nhập Google để đồng bộ tiến trình (tối đa 2 máy)'}
+          </div>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
       </button>
     </div>
   );

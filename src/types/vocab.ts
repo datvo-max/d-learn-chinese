@@ -76,3 +76,22 @@ export interface AppBackupData {
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
 }
+
+export interface DeviceInfo {
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  createdAt: number;
+  lastActiveAt: number;
+}
+
+export type CloudSyncStatus =
+  | 'unconfigured'
+  | 'signed_out'
+  | 'checking'
+  | 'limit_reached'
+  | 'syncing'
+  | 'synced'
+  | 'offline_pending'
+  | 'error';
+

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Home, Layers, BookOpen, BarChart2, Settings, HelpCircle, VolumeX, X } from 'lucide-react';
 import type {
   AIExampleResult,
   CardProgress,
+  CloudSyncStatus,
   DailyStat,
+  DeviceInfo,
   Rating,
   UserSettings,
   VocabItem,
@@ -11,11 +14,25 @@ import type {
 import {
   buildBackupPayload,
   EMPTY_STATE,
+  getOrCreateDeviceId,
   loadPersistedState,
   parseBackupPayload,
   savePersistedState,
   type PersistedState,
 } from './utils/storage';
+import { auth, isFirebaseConfigured } from './utils/firebase';
+import {
+  consumeRedirectResult,
+  evictDeviceAndRegisterCurrent,
+  pullAndMergeCloudState,
+  pushStateToCloud,
+  registerOrVerifyDevice,
+  removeUserDevice,
+  setAutoEvictPreference,
+  signInWithGoogle,
+  signOutGoogle,
+  subscribeCurrentDeviceStatus,
+} from './utils/cloudSync';
 import { calculateStreak, computeNextSM2, getLocalDateStr } from './utils/srs';
 import { TodayView } from './components/TodayView';
 import { StudySession } from './components/StudySession';
@@ -23,6 +40,7 @@ import { VocabBrowser } from './components/VocabBrowser';
 import { StatsView } from './components/StatsView';
 import { SettingsView } from './components/SettingsView';
 import { GuideModal } from './components/GuideModal';
+import { DeviceLimitModal } from './components/DeviceLimitModal';
 import { subscribeSpeechIssue } from './utils/speech';
 
 type Tab = 'today' | 'study' | 'vocab' | 'stats' | 'settings';
@@ -42,6 +60,24 @@ export function App() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [audioWarning, setAudioWarning] = useState('');
 
+  // Firebase Auth & Max-2-Device Cloud Sync State
+  const [user, setUser] = useState<User | null>(null);
+  const [deviceId, setDeviceId] = useState('');
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>(
+    isFirebaseConfigured ? 'signed_out' : 'unconfigured'
+  );
+  const [cloudError, setCloudError] = useState('');
+  const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [autoEvictOldest, setAutoEvictOldest] = useState(false);
+  const [deviceAuthorized, setDeviceAuthorized] = useState(false);
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [limitBusy, setLimitBusy] = useState(false);
+
+  const stateRef = useRef<PersistedState>(EMPTY_STATE);
+  stateRef.current = state;
+  const skipNextPushRef = useRef(false);
+  const pendingPushRef = useRef(false);
+
   const today = getLocalDateStr();
 
   // Listen for speech playback failures (e.g. muted/silent mode/blocked audio)
@@ -58,20 +94,23 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [audioWarning]);
 
-  // Load vocabulary JSON + persisted state
+  // Load vocabulary JSON + persisted IndexedDB state + persistent deviceId
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [vocabRes, saved] = await Promise.all([
+        const [vocabRes, saved, devId] = await Promise.all([
           fetch('/data/vocab.json'),
           loadPersistedState(),
+          getOrCreateDeviceId(),
         ]);
         if (!vocabRes.ok) throw new Error('Không tải được dữ liệu từ vựng.');
         const data = (await vocabRes.json()) as VocabItem[];
         if (!active) return;
         setVocab(data);
         setState(saved);
+        stateRef.current = saved;
+        setDeviceId(devId);
         setHydrated(true);
       } catch (err) {
         if (!active) return;
@@ -85,11 +124,204 @@ export function App() {
     };
   }, []);
 
-  // Persist state on change
+  // Persist state locally to IndexedDB on every change (never wiped by auth changes)
   useEffect(() => {
     if (!hydrated) return;
     savePersistedState(state);
   }, [state, hydrated]);
+
+  // Complete Google sign-in + device verification + smart IndexedDB/Cloud merge
+  const runCloudHandshake = useCallback(
+    async (firebaseUser: User, devId: string) => {
+      setCloudStatus('checking');
+      setCloudError('');
+      try {
+        const check = await registerOrVerifyDevice(firebaseUser, devId);
+        setDevices(check.devices);
+        setAutoEvictOldest(check.autoEvictOldest);
+
+        if (check.status === 'limit_reached') {
+          setDeviceAuthorized(false);
+          setCloudStatus('limit_reached');
+          setLimitModalOpen(true);
+          return;
+        }
+
+        if (check.evictedDeviceName) {
+          setAudioWarning(
+            `Đã tự động đăng xuất thiết bị cũ (${check.evictedDeviceName}) theo giới hạn tối đa 2 máy.`
+          );
+        }
+
+        setCloudStatus('syncing');
+        const merged = await pullAndMergeCloudState(firebaseUser.uid, stateRef.current);
+        skipNextPushRef.current = true;
+        setState(merged);
+        stateRef.current = merged;
+        await savePersistedState(merged);
+        setDeviceAuthorized(true);
+        setCloudStatus('synced');
+      } catch (err) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setCloudStatus('offline_pending');
+        } else {
+          setCloudStatus('error');
+          setCloudError(err instanceof Error ? err.message : 'Lỗi đồng bộ Cloud.');
+        }
+      }
+    },
+    []
+  );
+
+  // Firebase Auth listener
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth || !hydrated || !deviceId) return;
+    consumeRedirectResult().catch(() => {});
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setUser(fbUser);
+      if (!fbUser) {
+        setDeviceAuthorized(false);
+        setDevices([]);
+        setLimitModalOpen(false);
+        setCloudStatus('signed_out');
+        setCloudError('');
+        return;
+      }
+      runCloudHandshake(fbUser, deviceId);
+    });
+    return unsub;
+  }, [hydrated, deviceId, runCloudHandshake]);
+
+  // Real-time listener: sign out locally if another device deletes this device
+  useEffect(() => {
+    if (!user || !deviceId || !deviceAuthorized) return;
+    const unsub = subscribeCurrentDeviceStatus(user.uid, deviceId, () => {
+      setDeviceAuthorized(false);
+      setDevices([]);
+      setCloudStatus('signed_out');
+      setAudioWarning(
+        'Thiết bị này đã được xóa khỏi danh sách 2 máy đăng nhập. Dữ liệu đã học trên máy vẫn được giữ nguyên.'
+      );
+      signOutGoogle().catch(() => {});
+    });
+    return unsub;
+  }, [user, deviceId, deviceAuthorized]);
+
+  // Debounced auto-push to Firestore whenever local state changes while authorized
+  useEffect(() => {
+    if (!hydrated || !user || !deviceId || !deviceAuthorized) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+    pendingPushRef.current = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        setCloudStatus('syncing');
+        await pushStateToCloud(user.uid, deviceId, stateRef.current);
+        pendingPushRef.current = false;
+        setCloudStatus('synced');
+      } catch {
+        setCloudStatus(navigator.onLine ? 'error' : 'offline_pending');
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [state, hydrated, user, deviceId, deviceAuthorized]);
+
+  // Flush pending sync when returning online or hiding page on mobile
+  useEffect(() => {
+    if (!user || !deviceId || !deviceAuthorized) return;
+    const flush = async () => {
+      if (!pendingPushRef.current) return;
+      try {
+        await pushStateToCloud(user.uid, deviceId, stateRef.current);
+        pendingPushRef.current = false;
+        setCloudStatus('synced');
+      } catch {
+        // retry on next trigger
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    const onOnline = () => {
+      runCloudHandshake(user, deviceId);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [user, deviceId, deviceAuthorized, runCloudHandshake]);
+
+  const handleGoogleLogin = async () => {
+    setCloudError('');
+    await signInWithGoogle();
+  };
+
+  const handleGoogleLogout = async () => {
+    setDeviceAuthorized(false);
+    setLimitModalOpen(false);
+    await signOutGoogle();
+  };
+
+  const handleSyncNow = async () => {
+    if (!user || !deviceId) return;
+    await runCloudHandshake(user, deviceId);
+  };
+
+  const handleSelectEvictDevice = async (
+    targetDeviceId: string | '__oldest__',
+    enableAutoEvict: boolean
+  ) => {
+    if (!user || !deviceId) return;
+    setLimitBusy(true);
+    try {
+      const { devices: updatedList, evictedDeviceName } = await evictDeviceAndRegisterCurrent(
+        user.uid,
+        deviceId,
+        targetDeviceId,
+        enableAutoEvict ? true : undefined
+      );
+      setDevices(updatedList);
+      if (enableAutoEvict) setAutoEvictOldest(true);
+      setLimitModalOpen(false);
+
+      setCloudStatus('syncing');
+      const merged = await pullAndMergeCloudState(user.uid, stateRef.current);
+      skipNextPushRef.current = true;
+      setState(merged);
+      stateRef.current = merged;
+      await savePersistedState(merged);
+      setDeviceAuthorized(true);
+      setCloudStatus('synced');
+      if (evictedDeviceName) {
+        setAudioWarning(`Đã xóa thiết bị "${evictedDeviceName}" và đồng bộ dữ liệu máy này.`);
+      }
+    } catch (err) {
+      setCloudError(err instanceof Error ? err.message : 'Không thể chuyển thiết bị.');
+    } finally {
+      setLimitBusy(false);
+    }
+  };
+
+  const handleRemoveDevice = async (targetDeviceId: string) => {
+    if (!user) return;
+    if (targetDeviceId === deviceId) {
+      await removeUserDevice(user.uid, targetDeviceId);
+      await handleGoogleLogout();
+      return;
+    }
+    const updated = await removeUserDevice(user.uid, targetDeviceId);
+    setDevices(updated);
+  };
+
+  const handleToggleAutoEvict = async (enabled: boolean) => {
+    if (!user) return;
+    setAutoEvictOldest(enabled);
+    await setAutoEvictPreference(user.uid, enabled);
+  };
 
   // Apply theme
   useEffect(() => {
@@ -378,6 +610,10 @@ export function App() {
             onUpdateSettings={handleUpdateSettings}
             onStartStudy={(m) => startFreshSession(m)}
             onOpenGuide={() => setGuideOpen(true)}
+            user={user}
+            cloudStatus={cloudStatus}
+            deviceCount={devices.length}
+            onOpenAccountSettings={() => setTab('settings')}
           />
         )}
 
@@ -422,6 +658,17 @@ export function App() {
         {tab === 'settings' && (
           <SettingsView
             settings={state.settings}
+            user={user}
+            cloudStatus={cloudStatus}
+            cloudError={cloudError}
+            devices={devices}
+            currentDeviceId={deviceId}
+            autoEvictOldest={autoEvictOldest}
+            onGoogleLogin={handleGoogleLogin}
+            onGoogleLogout={handleGoogleLogout}
+            onSyncNow={handleSyncNow}
+            onRemoveDevice={handleRemoveDevice}
+            onToggleAutoEvict={handleToggleAutoEvict}
             onUpdateSettings={handleUpdateSettings}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
@@ -468,6 +715,15 @@ export function App() {
       </nav>
 
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <DeviceLimitModal
+        open={limitModalOpen}
+        email={user?.email || ''}
+        devices={devices}
+        busy={limitBusy}
+        onSelectEvict={handleSelectEvictDevice}
+        onCancel={handleGoogleLogout}
+      />
     </div>
   );
 }
