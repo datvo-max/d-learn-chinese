@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Volume2, X, Sparkles, BookOpen, Play, Loader2 } from 'lucide-react';
+import { Search, Volume2, X, Sparkles, BookOpen, Play, Loader2, Flag } from 'lucide-react';
 import type { AIExampleResult, CardProgress, UserSettings, VocabItem } from '../types/vocab';
 import { formatPosList, HSK_COLORS, normalizeSearch } from '../utils/hskMeta';
 import { speakChinese } from '../utils/speech';
@@ -11,6 +11,7 @@ interface VocabBrowserProps {
   aiCache: Record<number, AIExampleResult>;
   settings: UserSettings;
   onStudyWord: (word: VocabItem) => void;
+  onOpenFeedback: (word: VocabItem) => void;
   onSaveAICache: (id: number, res: AIExampleResult) => void;
   onGoSettings: () => void;
 }
@@ -28,6 +29,7 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
   aiCache,
   settings,
   onStudyWord,
+  onOpenFeedback,
   onSaveAICache,
   onGoSettings,
 }) => {
@@ -376,16 +378,28 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
               )}
             </div>
 
-            <button
-              onClick={() => {
-                const w = selected;
-                setSelected(null);
-                onStudyWord(w);
-              }}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 py-3.5 text-sm font-bold text-white shadow-md active:scale-[0.98]"
-            >
-              <Play className="h-4 w-4 fill-white" /> Đưa vào học thẻ ngay
-            </button>
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => {
+                  const w = selected;
+                  setSelected(null);
+                  onStudyWord(w);
+                }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-600 py-3.5 text-sm font-bold text-white shadow-md active:scale-[0.98]"
+              >
+                <Play className="h-4 w-4 fill-white" /> Đưa vào học thẻ ngay
+              </button>
+              <button
+                onClick={() => {
+                  const w = selected;
+                  setSelected(null);
+                  onOpenFeedback(w);
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm font-bold text-amber-800 active:scale-[0.98] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+              >
+                <Flag className="h-4 w-4" /> Góp ý sửa
+              </button>
+            </div>
           </div>
         </div>
       )}

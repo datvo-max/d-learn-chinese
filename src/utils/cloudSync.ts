@@ -22,6 +22,7 @@ import type {
   QuizAttempt,
   QuizStats,
   UserSettings,
+  VocabFeedbackItem,
 } from '../types/vocab';
 import { auth, db, googleProvider, isFirebaseConfigured } from './firebase';
 import { DEFAULT_QUIZ_STATS, DEFAULT_SETTINGS, type PersistedState } from './storage';
@@ -218,12 +219,24 @@ export function mergePersistedStates(
     history: mergedHistory,
   };
 
+  // Merge feedbackLog cleanly by deduplicating ID and preserving syncedToSheet=true
+  const fbMap = new Map<string, VocabFeedbackItem>();
+  for (const fb of cloud.feedbackLog || []) fbMap.set(fb.id, fb);
+  for (const fb of local.feedbackLog || []) {
+    const prev = fbMap.get(fb.id);
+    fbMap.set(fb.id, prev ? { ...fb, syncedToSheet: fb.syncedToSheet || prev.syncedToSheet } : fb);
+  }
+  const mergedFeedbackLog = Array.from(fbMap.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 100);
+
   return {
     settings: mergedSettings,
     progress: mergedProgress,
     dailyStats: mergedDailyStats,
     aiCache: mergedAiCache,
     quizStats: mergedQuizStats,
+    feedbackLog: mergedFeedbackLog,
     settingsUpdatedAt: mergedSettingsTs,
     updatedAt: Math.max(localUpdatedTs, cloudUpdatedTs, Date.now()),
     resetAt: mergedResetTs,
@@ -237,6 +250,7 @@ function buildCoreSyncPayload(state: PersistedState, deviceId?: string) {
     progress: state.progress,
     dailyStats: state.dailyStats,
     quizStats: state.quizStats,
+    feedbackLog: state.feedbackLog || [],
     settingsUpdatedAt: state.settingsUpdatedAt || 0,
     updatedAt: state.updatedAt || Date.now(),
     resetAt: state.resetAt || 0,

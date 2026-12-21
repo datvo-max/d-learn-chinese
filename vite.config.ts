@@ -13,6 +13,7 @@ export default defineConfig({
     'messagingSenderId',
     'appId',
     'measurementId',
+    'feedbackSheetUrl',
   ],
   plugins: [
     react(),

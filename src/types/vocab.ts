@@ -66,6 +66,7 @@ export interface UserSettings {
   aiProvider: 'gemini' | 'openai';
   aiApiKey: string;
   aiModel: string;
+  feedbackWebhookUrl?: string;
   quizSource?: QuizSource;
   quizHskFilter?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   quizQuestionType?: QuizQuestionType;
@@ -99,6 +100,24 @@ export interface QuizStats {
   history: QuizAttempt[];
 }
 
+export type FeedbackCategory = 'meaning' | 'pinyin_hanzi' | 'example' | 'other';
+
+export interface VocabFeedbackItem {
+  id: string;
+  createdAt: number;
+  timeDisplay: string;
+  wordId: number;
+  hanzi: string;
+  pinyin: string;
+  hsk: number;
+  currentMeaning: string;
+  currentExample: string;
+  category: FeedbackCategory;
+  suggestion: string;
+  sender: string;
+  syncedToSheet: boolean;
+}
+
 export interface AppBackupData {
   version: number;
   exportedAt: string;
@@ -107,6 +126,7 @@ export interface AppBackupData {
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
   quizStats?: QuizStats;
+  feedbackLog?: VocabFeedbackItem[];
 }
 
 export interface DeviceInfo {

@@ -7,9 +7,11 @@ import type {
   CloudSyncStatus,
   DailyStat,
   DeviceInfo,
+  FeedbackCategory,
   QuizAttempt,
   Rating,
   UserSettings,
+  VocabFeedbackItem,
   VocabItem,
 } from './types/vocab';
 import {
@@ -46,6 +48,12 @@ import { StatsView } from './components/StatsView';
 import { SettingsView } from './components/SettingsView';
 import { GuideModal } from './components/GuideModal';
 import { DeviceLimitModal } from './components/DeviceLimitModal';
+import { FeedbackModal } from './components/FeedbackModal';
+import {
+  buildFeedbackItem,
+  resolveFeedbackWebhookUrl,
+  sendFeedbackToGoogleSheet,
+} from './utils/feedback';
 import { subscribeSpeechIssue } from './utils/speech';
 
 type Tab = 'today' | 'study' | 'vocab' | 'stats' | 'settings';
@@ -63,6 +71,7 @@ export function App() {
   const [extraBatch, setExtraBatch] = useState<{ date: string; target: number } | null>(null);
   const [sessionQueueIds, setSessionQueueIds] = useState<number[] | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [feedbackWord, setFeedbackWord] = useState<VocabItem | null>(null);
   const [audioWarning, setAudioWarning] = useState('');
 
   // Firebase Auth & Max-2-Device Cloud Sync State
@@ -580,6 +589,61 @@ export function App() {
     }));
   };
 
+  const handleSubmitFeedback = useCallback(
+    async (word: VocabItem, category: FeedbackCategory, suggestion: string) => {
+      const item = buildFeedbackItem(word, category, suggestion, user?.email);
+      const webhookUrl = resolveFeedbackWebhookUrl(stateRef.current.settings.feedbackWebhookUrl);
+      const sent = await sendFeedbackToGoogleSheet(item, webhookUrl);
+      const finalized: VocabFeedbackItem = { ...item, syncedToSheet: sent };
+
+      setState((prev) => ({
+        ...prev,
+        feedbackLog: [finalized, ...(prev.feedbackLog || [])].slice(0, 100),
+        updatedAt: Date.now(),
+      }));
+      return { sentToSheet: sent };
+    },
+    [user?.email]
+  );
+
+  const handleRetryPendingFeedback = useCallback(async (): Promise<number> => {
+    const webhookUrl = resolveFeedbackWebhookUrl(stateRef.current.settings.feedbackWebhookUrl);
+    if (!webhookUrl) return 0;
+    const list = stateRef.current.feedbackLog || [];
+    const pending = list.filter((f) => !f.syncedToSheet);
+    if (pending.length === 0) return 0;
+
+    let sentCount = 0;
+    const updatedIds = new Set<string>();
+    for (const item of pending) {
+      const ok = await sendFeedbackToGoogleSheet(item, webhookUrl);
+      if (ok) {
+        sentCount += 1;
+        updatedIds.add(item.id);
+      }
+    }
+    if (sentCount > 0) {
+      setState((prev) => ({
+        ...prev,
+        feedbackLog: (prev.feedbackLog || []).map((f) =>
+          updatedIds.has(f.id) ? { ...f, syncedToSheet: true } : f
+        ),
+        updatedAt: Date.now(),
+      }));
+    }
+    return sentCount;
+  }, []);
+
+  // Auto-flush pending feedbacks when webhook URL is available and browser is online
+  useEffect(() => {
+    if (!hydrated) return;
+    const webhookUrl = resolveFeedbackWebhookUrl(state.settings.feedbackWebhookUrl);
+    const hasPending = (state.feedbackLog || []).some((f) => !f.syncedToSheet);
+    if (!webhookUrl || !hasPending) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    handleRetryPendingFeedback().catch(() => {});
+  }, [hydrated, state.settings.feedbackWebhookUrl, handleRetryPendingFeedback]);
+
   const handleRecordQuizAttempt = useCallback((attempt: QuizAttempt) => {
     setState((prev) => {
       const qs = prev.quizStats;
@@ -745,6 +809,7 @@ export function App() {
             onUpdateSettings={handleUpdateSettings}
             onRecordQuizAttempt={handleRecordQuizAttempt}
             onStudyWord={(w) => startFreshSession('flashcard', w)}
+            onOpenFeedback={(w) => setFeedbackWord(w)}
             onRequestExtraNew={handleRequestExtraNew}
             onGoSettings={() => setTab('settings')}
           />
@@ -757,6 +822,7 @@ export function App() {
             aiCache={state.aiCache}
             settings={state.settings}
             onStudyWord={(w) => startFreshSession('flashcard', w)}
+            onOpenFeedback={(w) => setFeedbackWord(w)}
             onSaveAICache={handleSaveAICache}
             onGoSettings={() => setTab('settings')}
           />
@@ -781,11 +847,13 @@ export function App() {
             devices={devices}
             currentDeviceId={deviceId}
             autoEvictOldest={autoEvictOldest}
+            feedbackLog={state.feedbackLog || []}
             onGoogleLogin={handleGoogleLogin}
             onGoogleLogout={handleGoogleLogout}
             onSyncNow={handleSyncNow}
             onRemoveDevice={handleRemoveDevice}
             onToggleAutoEvict={handleToggleAutoEvict}
+            onRetryPendingFeedback={handleRetryPendingFeedback}
             onUpdateSettings={handleUpdateSettings}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
@@ -832,6 +900,13 @@ export function App() {
       </nav>
 
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <FeedbackModal
+        word={feedbackWord}
+        hasWebhook={Boolean(resolveFeedbackWebhookUrl(state.settings.feedbackWebhookUrl))}
+        onClose={() => setFeedbackWord(null)}
+        onSubmit={handleSubmitFeedback}
+      />
 
       <DeviceLimitModal
         open={limitModalOpen}

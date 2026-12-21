@@ -9,6 +9,7 @@ import {
   Zap,
   Layers,
   MessageSquareQuote,
+  Flag,
 } from 'lucide-react';
 import type {
   AIExampleResult,
@@ -40,6 +41,7 @@ interface StudySessionProps {
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onRecordQuizAttempt: (attempt: QuizAttempt) => void;
   onStudyWord: (word: VocabItem) => void;
+  onOpenFeedback: (word: VocabItem) => void;
   onRequestExtraNew: (count: number) => void;
   onGoSettings: () => void;
 }
@@ -59,6 +61,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
   onUpdateSettings,
   onRecordQuizAttempt,
   onStudyWord,
+  onOpenFeedback,
   onRequestExtraNew,
   onGoSettings,
 }) => {
@@ -178,6 +181,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
           onUpdateSettings={onUpdateSettings}
           onRecordQuizAttempt={onRecordQuizAttempt}
           onStudyWord={onStudyWord}
+          onOpenFeedback={onOpenFeedback}
         />
       </div>
     );
@@ -242,7 +246,16 @@ export const StudySession: React.FC<StudySessionProps> = ({
               {isNewCard ? 'Từ mới' : `Ôn tập · Lần ${currentProgress?.repetitions ?? 0}`}
             </span>
           </div>
-          <span className="text-xs font-medium text-slate-400">#{currentWord.id}</span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onOpenFeedback(currentWord)}
+              className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 transition active:scale-95 dark:bg-amber-950/60 dark:text-amber-300"
+              title="Góp ý sửa nghĩa / ví dụ"
+            >
+              <Flag className="h-3 w-3" /> Góp ý
+            </button>
+            <span className="text-xs font-medium text-slate-400">#{currentWord.id}</span>
+          </div>
         </div>
 
         {/* Front / Word Display */}

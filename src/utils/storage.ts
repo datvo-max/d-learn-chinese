@@ -5,6 +5,7 @@ import type {
   DailyStat,
   QuizStats,
   UserSettings,
+  VocabFeedbackItem,
 } from '../types/vocab';
 
 const DB_NAME = 'hsk5000_srs_db';
@@ -41,6 +42,7 @@ export interface PersistedState {
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
   quizStats: QuizStats;
+  feedbackLog?: VocabFeedbackItem[];
   settingsUpdatedAt?: number;
   updatedAt?: number;
   resetAt?: number;
@@ -52,6 +54,7 @@ export const EMPTY_STATE: PersistedState = {
   dailyStats: {},
   aiCache: {},
   quizStats: DEFAULT_QUIZ_STATS,
+  feedbackLog: [],
   settingsUpdatedAt: 0,
   updatedAt: 0,
   resetAt: 0,
@@ -92,6 +95,7 @@ export async function loadPersistedState(): Promise<PersistedState> {
         dailyStats: data.dailyStats || {},
         aiCache: data.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(data.quizStats || {}) },
+        feedbackLog: data.feedbackLog || [],
         settingsUpdatedAt: data.settingsUpdatedAt || 0,
         updatedAt: data.updatedAt || 0,
         resetAt: data.resetAt || 0,
@@ -111,6 +115,7 @@ export async function loadPersistedState(): Promise<PersistedState> {
         dailyStats: parsed.dailyStats || {},
         aiCache: parsed.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
+        feedbackLog: parsed.feedbackLog || [],
         settingsUpdatedAt: parsed.settingsUpdatedAt || 0,
         updatedAt: parsed.updatedAt || 0,
         resetAt: parsed.resetAt || 0,
@@ -153,6 +158,7 @@ export function buildBackupPayload(state: PersistedState): AppBackupData {
     dailyStats: state.dailyStats,
     aiCache: state.aiCache,
     quizStats: state.quizStats,
+    feedbackLog: state.feedbackLog || [],
   };
 }
 
@@ -168,6 +174,7 @@ export function parseBackupPayload(jsonText: string): PersistedState {
     dailyStats: parsed.dailyStats || {},
     aiCache: parsed.aiCache || {},
     quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
+    feedbackLog: parsed.feedbackLog || [],
     settingsUpdatedAt: now,
     updatedAt: now,
     resetAt: 0,

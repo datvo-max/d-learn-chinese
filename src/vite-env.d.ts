@@ -14,6 +14,8 @@ interface ImportMetaEnv {
   readonly messagingSenderId?: string;
   readonly appId?: string;
   readonly measurementId?: string;
+  readonly VITE_FEEDBACK_SHEET_URL?: string;
+  readonly feedbackSheetUrl?: string;
 }
 
 interface ImportMeta {

@@ -11,6 +11,7 @@ import {
   History,
   Sparkles,
   BookOpen,
+  Flag,
 } from 'lucide-react';
 import type {
   CardProgress,
@@ -34,6 +35,7 @@ interface QuizViewProps {
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onRecordQuizAttempt: (attempt: QuizAttempt) => void;
   onStudyWord: (word: VocabItem) => void;
+  onOpenFeedback: (word: VocabItem) => void;
 }
 
 interface QuizQuestion {
@@ -72,6 +74,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onUpdateSettings,
   onRecordQuizAttempt,
   onStudyWord,
+  onOpenFeedback,
 }) => {
   const learnedCount = useMemo(
     () => allVocab.filter((v) => (progress[v.id]?.repetitions ?? 0) > 0).length,
@@ -702,12 +705,20 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <div className="rounded-2xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-teal-700 dark:text-teal-300">Ví dụ thực tế:</span>
-                <button
-                  onClick={() => speakChinese(currentQ.target.example.zh, settings.speechRate)}
-                  className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-teal-700 shadow-xs dark:bg-slate-700 dark:text-teal-300"
-                >
-                  <Volume2 className="h-3 w-3" /> Nghe
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => onOpenFeedback(currentQ.target)}
+                    className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                  >
+                    <Flag className="h-3 w-3" /> Góp ý
+                  </button>
+                  <button
+                    onClick={() => speakChinese(currentQ.target.example.zh, settings.speechRate)}
+                    className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-teal-700 shadow-xs dark:bg-slate-700 dark:text-teal-300"
+                  >
+                    <Volume2 className="h-3 w-3" /> Nghe
+                  </button>
+                </div>
               </div>
               <div className="mt-1 font-hanzi text-sm font-bold text-slate-900 dark:text-white">
                 {currentQ.target.example.zh}
