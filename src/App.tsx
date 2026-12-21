@@ -634,14 +634,19 @@ export function App() {
     return sentCount;
   }, []);
 
-  // Auto-flush pending feedbacks when webhook URL is available and browser is online
+  // Auto-flush pending feedbacks when webhook URL is available and browser comes online
   useEffect(() => {
     if (!hydrated) return;
-    const webhookUrl = resolveFeedbackWebhookUrl(state.settings.feedbackWebhookUrl);
-    const hasPending = (state.feedbackLog || []).some((f) => !f.syncedToSheet);
-    if (!webhookUrl || !hasPending) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    handleRetryPendingFeedback().catch(() => {});
+    const flushIfReady = () => {
+      const webhookUrl = resolveFeedbackWebhookUrl(stateRef.current.settings.feedbackWebhookUrl);
+      const hasPending = (stateRef.current.feedbackLog || []).some((f) => !f.syncedToSheet);
+      if (!webhookUrl || !hasPending) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      handleRetryPendingFeedback().catch(() => {});
+    };
+    flushIfReady();
+    window.addEventListener('online', flushIfReady);
+    return () => window.removeEventListener('online', flushIfReady);
   }, [hydrated, state.settings.feedbackWebhookUrl, handleRetryPendingFeedback]);
 
   const handleRecordQuizAttempt = useCallback((attempt: QuizAttempt) => {
@@ -853,7 +858,6 @@ export function App() {
             onSyncNow={handleSyncNow}
             onRemoveDevice={handleRemoveDevice}
             onToggleAutoEvict={handleToggleAutoEvict}
-            onRetryPendingFeedback={handleRetryPendingFeedback}
             onUpdateSettings={handleUpdateSettings}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
@@ -903,7 +907,6 @@ export function App() {
 
       <FeedbackModal
         word={feedbackWord}
-        hasWebhook={Boolean(resolveFeedbackWebhookUrl(state.settings.feedbackWebhookUrl))}
         onClose={() => setFeedbackWord(null)}
         onSubmit={handleSubmitFeedback}
       />

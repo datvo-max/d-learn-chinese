@@ -1,8 +1,5 @@
 import type { FeedbackCategory, VocabFeedbackItem, VocabItem } from '../types/vocab';
 
-export const FEEDBACK_SHEET_ID = '1aEiO2-NUk_hYwn3xHvdphDEh6hQc1TqKvFABxgC6w8U';
-export const FEEDBACK_SHEET_URL = `https://docs.google.com/spreadsheets/d/${FEEDBACK_SHEET_ID}/edit`;
-
 export const DEFAULT_FEEDBACK_WEBHOOK_URL = (
   import.meta.env.VITE_FEEDBACK_SHEET_URL ||
   import.meta.env.feedbackSheetUrl ||
@@ -88,39 +85,4 @@ export async function sendFeedbackToGoogleSheet(
   } catch {
     return false;
   }
-}
-
-export function exportFeedbackCsv(items: VocabFeedbackItem[]): string {
-  const headers = [
-    'Thời gian',
-    'STT',
-    'Chữ Hán',
-    'Pinyin',
-    'Cấp HSK',
-    'Nghĩa hiện tại',
-    'Ví dụ hiện tại',
-    'Loại góp ý',
-    'Nội dung sửa chữa',
-    'Người gửi',
-    'Trạng thái',
-  ];
-  const esc = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = items.map((it) =>
-    [
-      it.timeDisplay,
-      it.wordId,
-      it.hanzi,
-      it.pinyin,
-      `HSK${it.hsk}`,
-      it.currentMeaning,
-      it.currentExample,
-      FEEDBACK_CATEGORY_LABELS[it.category],
-      it.suggestion,
-      it.sender,
-      it.syncedToSheet ? 'Đã gửi lên Sheet' : 'Chờ xử lý',
-    ]
-      .map(esc)
-      .join(',')
-  );
-  return '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\n');
 }

@@ -6,7 +6,6 @@ import { HSK_COLORS } from '../utils/hskMeta';
 
 interface FeedbackModalProps {
   word: VocabItem | null;
-  hasWebhook: boolean;
   onClose: () => void;
   onSubmit: (word: VocabItem, category: FeedbackCategory, suggestion: string) => Promise<{
     sentToSheet: boolean;
@@ -22,7 +21,6 @@ const PLACEHOLDERS: Record<FeedbackCategory, string> = {
 
 export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   word,
-  hasWebhook,
   onClose,
   onSubmit,
 }) => {
@@ -79,7 +77,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 Góp ý sửa chữa từ vựng
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tổng hợp về Google Sheet để nâng cấp kho 5.078 từ
+                Đóng góp giúp cải thiện độ chính xác cho kho 5.078 từ
               </p>
             </div>
           </div>
@@ -116,12 +114,12 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
           <div className="mt-5 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
             <h3 className="mt-2 text-base font-extrabold text-slate-900 dark:text-white">
-              {doneInfo.sentToSheet ? 'Đã gửi lên Google Sheet!' : 'Đã lưu góp ý trên máy!'}
+              {doneInfo.sentToSheet ? 'Đã gửi góp ý thành công!' : 'Đã lưu góp ý trên máy!'}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               {doneInfo.sentToSheet
-                ? 'Cảm ơn bạn! Góp ý cho từ #' + word.id + ' đã được ghi vào bảng tổng hợp để sửa kho từ vựng.'
-                : 'Góp ý đã được lưu vào bộ nhớ máy. Khi có mạng và kết nối Apps Script URL trong Cài đặt, mục này sẽ tự gửi lên Google Sheet (hoặc bạn có thể xuất CSV).'}
+                ? 'Cảm ơn bạn! Góp ý cho từ #' + word.id + ' đã được ghi nhận để kiểm tra và cập nhật.'
+                : 'Hiện thiết bị chưa có mạng. Góp ý của bạn đã được lưu vào tài khoản và sẽ tự động gửi khi có kết nối trở lại.'}
             </p>
             <button
               onClick={handleClose}
@@ -166,12 +164,6 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 className="w-full rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
-
-            {!hasWebhook && (
-              <div className="rounded-xl bg-slate-100 px-3 py-2 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                Chưa gắn link Apps Script của Google Sheet — góp ý vẫn được lưu vào danh sách chờ trên máy và có thể gửi lên Sheet/xuất CSV sau trong <strong>Cài đặt</strong>.
-              </div>
-            )}
 
             {error && (
               <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">

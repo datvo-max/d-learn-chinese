@@ -18,17 +18,10 @@ import {
   Laptop,
   RefreshCw,
   Flag,
-  ExternalLink,
 } from 'lucide-react';
 import type { CloudSyncStatus, DeviceInfo, UserSettings, VocabFeedbackItem } from '../types/vocab';
 import { speakChinese } from '../utils/speech';
-import {
-  DEFAULT_FEEDBACK_WEBHOOK_URL,
-  exportFeedbackCsv,
-  FEEDBACK_CATEGORY_LABELS,
-  FEEDBACK_SHEET_URL,
-  resolveFeedbackWebhookUrl,
-} from '../utils/feedback';
+import { FEEDBACK_CATEGORY_LABELS } from '../utils/feedback';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -44,7 +37,6 @@ interface SettingsViewProps {
   onSyncNow: () => Promise<void>;
   onRemoveDevice: (deviceId: string) => Promise<void>;
   onToggleAutoEvict: (enabled: boolean) => Promise<void>;
-  onRetryPendingFeedback: () => Promise<number>;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onExportBackup: () => void;
   onImportBackup: (file: File) => Promise<void>;
@@ -65,7 +57,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSyncNow,
   onRemoveDevice,
   onToggleAutoEvict,
-  onRetryPendingFeedback,
   onUpdateSettings,
   onExportBackup,
   onImportBackup,
@@ -75,31 +66,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [msg, setMsg] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [retryBusy, setRetryBusy] = useState(false);
-
-  const pendingFeedbackCount = feedbackLog.filter((f) => !f.syncedToSheet).length;
-  const activeWebhookUrl = resolveFeedbackWebhookUrl(settings.feedbackWebhookUrl);
-
-  const handleExportFeedbackCsv = () => {
-    const csv = exportFeedbackCsv(feedbackLog);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `hsk5000-gop-y-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleRetryFeedback = async () => {
-    setRetryBusy(true);
-    try {
-      const sent = await onRetryPendingFeedback();
-      setMsg(sent > 0 ? `Đã gửi thành công ${sent} góp ý lên Google Sheet!` : 'Chưa gửi được. Kiểm tra kết nối mạng hoặc link Apps Script.');
-    } finally {
-      setRetryBusy(false);
-    }
-  };
 
   const handleLoginClick = async () => {
     setAuthBusy(true);
@@ -475,87 +441,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* Feedback & Google Sheet Integration */}
+      {/* Personal Feedback History */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-            <Flag className="h-4 w-4 text-amber-500" /> Góp ý sửa từ & Google Sheet
+            <Flag className="h-4 w-4 text-amber-500" /> Góp ý từ vựng của bạn
           </h2>
-          <a
-            href={FEEDBACK_SHEET_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-          >
-            Mở Sheet <ExternalLink className="h-3 w-3" />
-          </a>
-        </div>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Các góp ý sửa nghĩa/ví dụ sẽ được tổng hợp vào Google Sheet của <strong>williamdat10@gmail.com</strong>.
-        </p>
-
-        <div className="mt-3 space-y-2.5">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Google Apps Script Web App URL {DEFAULT_FEEDBACK_WEBHOOK_URL ? '(đã cấu hình sẵn trên Vercel)' : '(dán link /exec)'}
-            </label>
-            <input
-              type="url"
-              value={settings.feedbackWebhookUrl ?? ''}
-              onChange={(e) => onUpdateSettings({ feedbackWebhookUrl: e.target.value })}
-              placeholder={DEFAULT_FEEDBACK_WEBHOOK_URL || 'https://script.google.com/macros/s/.../exec'}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {pendingFeedbackCount > 0 && (
-              <button
-                onClick={handleRetryFeedback}
-                disabled={retryBusy || !activeWebhookUrl}
-                className="flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${retryBusy ? 'animate-spin' : ''}`} />
-                Gửi lại {pendingFeedbackCount} mục chờ
-              </button>
-            )}
-            {feedbackLog.length > 0 && (
-              <button
-                onClick={handleExportFeedbackCsv}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
-              >
-                <Download className="h-3.5 w-3.5" /> Xuất CSV ({feedbackLog.length})
-              </button>
-            )}
-          </div>
-
           {feedbackLog.length > 0 && (
-            <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
-              {feedbackLog.slice(0, 8).map((fb) => (
-                <div
-                  key={fb.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-2 text-[11px] dark:bg-slate-800"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-bold text-slate-800 dark:text-slate-100">
-                      #{fb.wordId} {fb.hanzi} · {FEEDBACK_CATEGORY_LABELS[fb.category]}
-                    </div>
-                    <div className="truncate text-slate-500 dark:text-slate-400">{fb.suggestion}</div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      fb.syncedToSheet
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    }`}
-                  >
-                    {fb.syncedToSheet ? 'Đã gửi' : 'Chờ gửi'}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {feedbackLog.length} mục
+            </span>
           )}
         </div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Các góp ý sửa nghĩa hoặc ví dụ được tự động gửi đi và chỉ lưu lịch sử riêng cho tài khoản của bạn.
+        </p>
+
+        {feedbackLog.length > 0 ? (
+          <div className="mt-3 max-h-48 space-y-1.5 overflow-y-auto rounded-2xl bg-slate-50 p-2.5 dark:bg-slate-800/60">
+            {feedbackLog.map((fb) => (
+              <div
+                key={fb.id}
+                className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-2 text-[11px] dark:bg-slate-800"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-slate-800 dark:text-slate-100">
+                    #{fb.wordId} {fb.hanzi} · {FEEDBACK_CATEGORY_LABELS[fb.category]}
+                  </div>
+                  <div className="truncate text-slate-500 dark:text-slate-400">{fb.suggestion}</div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    fb.syncedToSheet
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                  }`}
+                >
+                  {fb.syncedToSheet ? 'Đã gửi' : 'Chờ mạng'}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-3 rounded-2xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+            Chưa có góp ý nào. Bạn có thể bấm nút <strong>Góp ý</strong> ngay trên thẻ học, trắc nghiệm hoặc kho từ.
+          </div>
+        )}
       </div>
 
       {/* Backup & Reset */}
