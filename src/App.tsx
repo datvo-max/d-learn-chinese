@@ -25,6 +25,8 @@ import { auth, isFirebaseConfigured } from './utils/firebase';
 import {
   consumeRedirectResult,
   evictDeviceAndRegisterCurrent,
+  formatFirebaseError,
+  mergePersistedStates,
   pullAndMergeCloudState,
   pushStateToCloud,
   registerOrVerifyDevice,
@@ -33,6 +35,8 @@ import {
   signInWithGoogle,
   signOutGoogle,
   subscribeCurrentDeviceStatus,
+  subscribeRemoteCloudState,
+  subscribeUserDevicesList,
 } from './utils/cloudSync';
 import { calculateStreak, computeNextSM2, getLocalDateStr } from './utils/srs';
 import { TodayView } from './components/TodayView';
@@ -155,7 +159,7 @@ export function App() {
         }
 
         setCloudStatus('syncing');
-        const merged = await pullAndMergeCloudState(firebaseUser.uid, stateRef.current);
+        const merged = await pullAndMergeCloudState(firebaseUser.uid, stateRef.current, devId);
         skipNextPushRef.current = true;
         setState(merged);
         stateRef.current = merged;
@@ -167,7 +171,7 @@ export function App() {
           setCloudStatus('offline_pending');
         } else {
           setCloudStatus('error');
-          setCloudError(err instanceof Error ? err.message : 'Lỗi đồng bộ Cloud.');
+          setCloudError(formatFirebaseError(err));
         }
       }
     },
@@ -193,10 +197,10 @@ export function App() {
     return unsub;
   }, [hydrated, deviceId, runCloudHandshake]);
 
-  // Real-time listener: sign out locally if another device deletes this device
+  // Real-time listeners: self-revocation, live device list, and live cross-device state sync
   useEffect(() => {
     if (!user || !deviceId || !deviceAuthorized) return;
-    const unsub = subscribeCurrentDeviceStatus(user.uid, deviceId, () => {
+    const unsubRevoke = subscribeCurrentDeviceStatus(user.uid, deviceId, () => {
       setDeviceAuthorized(false);
       setDevices([]);
       setCloudStatus('signed_out');
@@ -205,7 +209,26 @@ export function App() {
       );
       signOutGoogle().catch(() => {});
     });
-    return unsub;
+
+    const unsubDevices = subscribeUserDevicesList(user.uid, (devs, autoEv) => {
+      if (devs.length > 0) setDevices(devs);
+      setAutoEvictOldest(autoEv);
+    });
+
+    const unsubRemote = subscribeRemoteCloudState(user.uid, deviceId, (cloudPatch) => {
+      const merged = mergePersistedStates(stateRef.current, cloudPatch);
+      skipNextPushRef.current = true;
+      setState(merged);
+      stateRef.current = merged;
+      savePersistedState(merged).catch(() => {});
+      setCloudStatus('synced');
+    });
+
+    return () => {
+      unsubRevoke();
+      unsubDevices();
+      unsubRemote();
+    };
   }, [user, deviceId, deviceAuthorized]);
 
   // Debounced auto-push to Firestore whenever local state changes while authorized
@@ -243,7 +266,11 @@ export function App() {
       }
     };
     const onVis = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') {
+        flush();
+      } else if (document.visibilityState === 'visible') {
+        runCloudHandshake(user, deviceId);
+      }
     };
     const onOnline = () => {
       runCloudHandshake(user, deviceId);
@@ -290,7 +317,7 @@ export function App() {
       setLimitModalOpen(false);
 
       setCloudStatus('syncing');
-      const merged = await pullAndMergeCloudState(user.uid, stateRef.current);
+      const merged = await pullAndMergeCloudState(user.uid, stateRef.current, deviceId);
       skipNextPushRef.current = true;
       setState(merged);
       stateRef.current = merged;
@@ -301,7 +328,7 @@ export function App() {
         setAudioWarning(`Đã xóa thiết bị "${evictedDeviceName}" và đồng bộ dữ liệu máy này.`);
       }
     } catch (err) {
-      setCloudError(err instanceof Error ? err.message : 'Không thể chuyển thiết bị.');
+      setCloudError(formatFirebaseError(err));
     } finally {
       setLimitBusy(false);
     }
@@ -434,9 +461,12 @@ export function App() {
   };
 
   const handleUpdateSettings = (patch: Partial<UserSettings>) => {
+    const now = Date.now();
     setState((prev) => ({
       ...prev,
       settings: { ...prev.settings, ...patch },
+      settingsUpdatedAt: now,
+      updatedAt: now,
     }));
     // Reset session queue if order/filter changes while not actively studying
     if (patch.studyOrder !== undefined || patch.hskFilter !== undefined || patch.dailyNewGoal !== undefined) {
@@ -470,6 +500,7 @@ export function App() {
           ...prev,
           progress: { ...prev.progress, [word.id]: next },
           dailyStats: { ...prev.dailyStats, [today]: updatedDay },
+          updatedAt: Date.now(),
         };
       });
 
@@ -498,6 +529,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       aiCache: { ...prev.aiCache, [id]: res },
+      updatedAt: Date.now(),
     }));
   };
 
@@ -516,6 +548,7 @@ export function App() {
           bestCombo: Math.max(qs.bestCombo, attempt.bestCombo),
           history: [attempt, ...qs.history].slice(0, 30),
         },
+        updatedAt: Date.now(),
       };
     });
   }, []);
@@ -539,12 +572,22 @@ export function App() {
   };
 
   const handleResetAll = () => {
-    setState((prev) => ({
+    const now = Date.now();
+    const nextResetState: PersistedState = {
       ...EMPTY_STATE,
-      settings: prev.settings,
-    }));
+      settings: stateRef.current.settings,
+      settingsUpdatedAt: stateRef.current.settingsUpdatedAt || now,
+      updatedAt: now,
+      resetAt: now,
+    };
+    setState(nextResetState);
+    stateRef.current = nextResetState;
     setExtraNewAllowance(0);
     setSessionQueueIds(null);
+    if (user && deviceId && deviceAuthorized) {
+      skipNextPushRef.current = true;
+      pushStateToCloud(user.uid, deviceId, nextResetState).catch(() => {});
+    }
   };
 
   if (loadingVocab) {
@@ -650,6 +693,7 @@ export function App() {
             today={today}
             onRateCard={handleRateCard}
             onSaveAICache={handleSaveAICache}
+            onUpdateSettings={handleUpdateSettings}
             onRecordQuizAttempt={handleRecordQuizAttempt}
             onStudyWord={(w) => startFreshSession('flashcard', w)}
             onRequestExtraNew={handleRequestExtraNew}

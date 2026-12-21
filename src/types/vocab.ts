@@ -66,6 +66,10 @@ export interface UserSettings {
   aiProvider: 'gemini' | 'openai';
   aiApiKey: string;
   aiModel: string;
+  quizSource?: QuizSource;
+  quizHskFilter?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  quizQuestionType?: QuizQuestionType;
+  quizQuestionCount?: number;
 }
 
 export type QuizSource = 'learned' | 'new' | 'due' | 'all';

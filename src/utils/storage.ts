@@ -41,6 +41,9 @@ export interface PersistedState {
   dailyStats: Record<string, DailyStat>;
   aiCache: Record<number, AIExampleResult>;
   quizStats: QuizStats;
+  settingsUpdatedAt?: number;
+  updatedAt?: number;
+  resetAt?: number;
 }
 
 export const EMPTY_STATE: PersistedState = {
@@ -49,6 +52,9 @@ export const EMPTY_STATE: PersistedState = {
   dailyStats: {},
   aiCache: {},
   quizStats: DEFAULT_QUIZ_STATS,
+  settingsUpdatedAt: 0,
+  updatedAt: 0,
+  resetAt: 0,
 };
 
 function openDB(): Promise<IDBDatabase> {
@@ -86,6 +92,9 @@ export async function loadPersistedState(): Promise<PersistedState> {
         dailyStats: data.dailyStats || {},
         aiCache: data.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(data.quizStats || {}) },
+        settingsUpdatedAt: data.settingsUpdatedAt || 0,
+        updatedAt: data.updatedAt || 0,
+        resetAt: data.resetAt || 0,
       };
     }
   } catch {
@@ -102,6 +111,9 @@ export async function loadPersistedState(): Promise<PersistedState> {
         dailyStats: parsed.dailyStats || {},
         aiCache: parsed.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
+        settingsUpdatedAt: parsed.settingsUpdatedAt || 0,
+        updatedAt: parsed.updatedAt || 0,
+        resetAt: parsed.resetAt || 0,
       };
     }
   } catch {
@@ -149,12 +161,16 @@ export function parseBackupPayload(jsonText: string): PersistedState {
   if (!parsed || typeof parsed !== 'object' || !parsed.progress) {
     throw new Error('File sao lưu không đúng định dạng HSK 5000.');
   }
+  const now = Date.now();
   return {
     settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
     progress: parsed.progress || {},
     dailyStats: parsed.dailyStats || {},
     aiCache: parsed.aiCache || {},
     quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
+    settingsUpdatedAt: now,
+    updatedAt: now,
+    resetAt: 0,
   };
 }
 

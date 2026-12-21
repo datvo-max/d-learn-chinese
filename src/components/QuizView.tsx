@@ -31,6 +31,7 @@ interface QuizViewProps {
   progress: Record<number, CardProgress>;
   settings: UserSettings;
   quizStats: QuizStats;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onRecordQuizAttempt: (attempt: QuizAttempt) => void;
   onStudyWord: (word: VocabItem) => void;
 }
@@ -68,6 +69,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   progress,
   settings,
   quizStats,
+  onUpdateSettings,
   onRecordQuizAttempt,
   onStudyWord,
 }) => {
@@ -76,13 +78,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
     [allVocab, progress]
   );
 
-  // Default to 'learned' if user already learned >= 4 words, otherwise 'all' or 'due'
-  const [source, setSource] = useState<QuizSource>(() =>
-    learnedCount >= 4 ? 'learned' : queue.length >= 4 ? 'due' : 'all'
-  );
-  const [hskFilter, setHskFilter] = useState<0 | 1 | 2 | 3 | 4 | 5 | 6>(settings.hskFilter);
-  const [questionType, setQuestionType] = useState<QuizQuestionType>('hanzi_to_vi');
-  const [questionCount, setQuestionCount] = useState<number>(10);
+  // Synced quiz preferences with smart initial fallback
+  const source: QuizSource =
+    settings.quizSource || (learnedCount >= 4 ? 'learned' : queue.length >= 4 ? 'due' : 'all');
+  const hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6 = settings.quizHskFilter ?? settings.hskFilter;
+  const questionType: QuizQuestionType = settings.quizQuestionType || 'hanzi_to_vi';
+  const questionCount: number = settings.quizQuestionCount || 10;
+
+  const setSource = (val: QuizSource) => onUpdateSettings({ quizSource: val });
+  const setHskFilter = (val: 0 | 1 | 2 | 3 | 4 | 5 | 6) => onUpdateSettings({ quizHskFilter: val });
+  const setQuestionType = (val: QuizQuestionType) => onUpdateSettings({ quizQuestionType: val });
+  const setQuestionCount = (val: number) => onUpdateSettings({ quizQuestionCount: val });
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'result'>('setup');
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);

@@ -37,6 +37,7 @@ interface StudySessionProps {
   today: string;
   onRateCard: (word: VocabItem, rating: Rating, isNew: boolean) => void;
   onSaveAICache: (id: number, res: AIExampleResult) => void;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onRecordQuizAttempt: (attempt: QuizAttempt) => void;
   onStudyWord: (word: VocabItem) => void;
   onRequestExtraNew: (count: number) => void;
@@ -55,6 +56,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
   today,
   onRateCard,
   onSaveAICache,
+  onUpdateSettings,
   onRecordQuizAttempt,
   onStudyWord,
   onRequestExtraNew,
@@ -173,6 +175,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
           progress={progress}
           settings={settings}
           quizStats={quizStats}
+          onUpdateSettings={onUpdateSettings}
           onRecordQuizAttempt={onRecordQuizAttempt}
           onStudyWord={onStudyWord}
         />

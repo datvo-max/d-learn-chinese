@@ -14,11 +14,37 @@ import {
   onSnapshot,
   setDoc,
 } from 'firebase/firestore';
-import type { CardProgress, DailyStat, DeviceInfo, QuizAttempt, QuizStats, UserSettings } from '../types/vocab';
+import type {
+  AIExampleResult,
+  CardProgress,
+  DailyStat,
+  DeviceInfo,
+  QuizAttempt,
+  QuizStats,
+  UserSettings,
+} from '../types/vocab';
 import { auth, db, googleProvider, isFirebaseConfigured } from './firebase';
 import { DEFAULT_QUIZ_STATS, DEFAULT_SETTINGS, type PersistedState } from './storage';
 
 export const MAX_DEVICES = 3;
+
+export function formatFirebaseError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  const msg = err instanceof Error ? err.message : String(err || '');
+  if (code === 'auth/operation-not-allowed') {
+    return 'Chưa bật đăng nhập Google trong Firebase Console (Authentication → Sign-in method → Google → Enable).';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'Tên miền chưa được cấp phép trên Firebase (Authentication → Settings → Authorized domains).';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Bạn đã đóng cửa sổ đăng nhập Google.';
+  }
+  if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+    return 'Chưa cấp quyền Firestore Rules (xem hướng dẫn trong FIREBASE_SETUP.md).';
+  }
+  return msg || 'Lỗi kết nối Firebase.';
+}
 
 export function detectDeviceInfo(): { deviceName: string; platform: string } {
   if (typeof navigator === 'undefined') {
@@ -50,7 +76,10 @@ export function detectDeviceInfo(): { deviceName: string; platform: string } {
   };
 }
 
-function pickBetterCard(a: CardProgress | undefined, b: CardProgress | undefined): CardProgress | undefined {
+function pickBetterCard(
+  a: CardProgress | undefined,
+  b: CardProgress | undefined
+): CardProgress | undefined {
   if (!a) return b;
   if (!b) return a;
 
@@ -70,13 +99,67 @@ function pickBetterCard(a: CardProgress | undefined, b: CardProgress | undefined
 
 /**
  * Smart non-destructive merge between existing local IndexedDB state and Cloud Firestore state.
- * Local IndexedDB progress is NEVER wiped; newer/higher progress per card is preserved.
+ * Respects newer settingsUpdatedAt across devices and resetAt across devices without losing local IndexedDB data.
  */
 export function mergePersistedStates(
   local: PersistedState,
   cloud: Partial<PersistedState> | null | undefined
 ): PersistedState {
   if (!cloud) return local;
+
+  const localSettingsTs = local.settingsUpdatedAt || 0;
+  const cloudSettingsTs = cloud.settingsUpdatedAt || 0;
+  const localSettingsObj = local.settings || DEFAULT_SETTINGS;
+  const cloudSettingsObj = (cloud.settings || {}) as Partial<UserSettings>;
+
+  // Whichever device updated settings more recently wins (except secret aiApiKey which stays local-only)
+  const mergedSettings: UserSettings =
+    cloudSettingsTs > localSettingsTs
+      ? {
+          ...DEFAULT_SETTINGS,
+          ...localSettingsObj,
+          ...cloudSettingsObj,
+          aiApiKey: localSettingsObj.aiApiKey || '',
+        }
+      : {
+          ...DEFAULT_SETTINGS,
+          ...cloudSettingsObj,
+          ...localSettingsObj,
+          aiApiKey: localSettingsObj.aiApiKey || '',
+        };
+
+  const mergedSettingsTs = Math.max(localSettingsTs, cloudSettingsTs);
+  const localResetTs = local.resetAt || 0;
+  const cloudResetTs = cloud.resetAt || 0;
+  const localUpdatedTs = local.updatedAt || 0;
+  const cloudUpdatedTs = cloud.updatedAt || 0;
+  const mergedResetTs = Math.max(localResetTs, cloudResetTs);
+
+  const hasCoreFields = cloud.progress !== undefined || cloud.resetAt !== undefined;
+
+  // If Cloud performed a full reset strictly newer than Local's last edit, honor Cloud reset
+  if (hasCoreFields && cloudResetTs > localResetTs && cloudResetTs > localUpdatedTs) {
+    return {
+      settings: mergedSettings,
+      progress: cloud.progress || {},
+      dailyStats: cloud.dailyStats || {},
+      aiCache: cloud.aiCache || {},
+      quizStats: cloud.quizStats || DEFAULT_QUIZ_STATS,
+      settingsUpdatedAt: mergedSettingsTs,
+      updatedAt: Math.max(cloudUpdatedTs, cloudResetTs),
+      resetAt: mergedResetTs,
+    };
+  }
+
+  // If Local performed a full reset strictly newer than Cloud's last edit, honor Local reset
+  if (hasCoreFields && localResetTs > cloudResetTs && localResetTs > cloudUpdatedTs) {
+    return {
+      ...local,
+      settings: mergedSettings,
+      settingsUpdatedAt: mergedSettingsTs,
+      resetAt: mergedResetTs,
+    };
+  }
 
   const mergedProgress: Record<number, CardProgress> = {};
   const allCardIds = new Set<string>([
@@ -110,7 +193,7 @@ export function mergePersistedStates(
     }
   }
 
-  const mergedAiCache = {
+  const mergedAiCache: Record<number, AIExampleResult> = {
     ...(cloud.aiCache || {}),
     ...(local.aiCache || {}),
   };
@@ -135,33 +218,29 @@ export function mergePersistedStates(
     history: mergedHistory,
   };
 
-  // Keep user's local secret aiApiKey intact; merge general study settings cleanly
-  const cloudSettings = (cloud.settings || {}) as Partial<UserSettings>;
-  const mergedSettings: UserSettings = {
-    ...DEFAULT_SETTINGS,
-    ...cloudSettings,
-    ...local.settings,
-    aiApiKey: local.settings.aiApiKey || '',
-  };
-
   return {
     settings: mergedSettings,
     progress: mergedProgress,
     dailyStats: mergedDailyStats,
     aiCache: mergedAiCache,
     quizStats: mergedQuizStats,
+    settingsUpdatedAt: mergedSettingsTs,
+    updatedAt: Math.max(localUpdatedTs, cloudUpdatedTs, Date.now()),
+    resetAt: mergedResetTs,
   };
 }
 
-function sanitizeForCloud(state: PersistedState) {
+function buildCoreSyncPayload(state: PersistedState, deviceId?: string) {
   const { aiApiKey: _omitSecret, ...safeSettings } = state.settings;
   return {
     settings: safeSettings,
     progress: state.progress,
     dailyStats: state.dailyStats,
-    aiCache: state.aiCache,
     quizStats: state.quizStats,
-    updatedAt: Date.now(),
+    settingsUpdatedAt: state.settingsUpdatedAt || 0,
+    updatedAt: state.updatedAt || Date.now(),
+    resetAt: state.resetAt || 0,
+    lastDeviceId: deviceId || '',
   };
 }
 
@@ -178,7 +257,7 @@ export async function signInWithGoogle(): Promise<User | null> {
       await signInWithRedirect(auth, googleProvider);
       return null;
     }
-    throw err;
+    throw new Error(formatFirebaseError(err));
   }
 }
 
@@ -229,7 +308,6 @@ export async function registerOrVerifyDevice(
   const now = Date.now();
   const { deviceName, platform } = detectDeviceInfo();
 
-  // Ensure parent user doc exists
   const userRef = doc(db, 'users', uid);
   const userSnap = await getDoc(userRef);
   const autoEvictOldest = Boolean(userSnap.exists() && userSnap.data()?.autoEvictOldest);
@@ -366,14 +444,33 @@ export async function setAutoEvictPreference(uid: string, enabled: boolean): Pro
 
 export async function pullAndMergeCloudState(
   uid: string,
-  localState: PersistedState
+  localState: PersistedState,
+  deviceId?: string
 ): Promise<PersistedState> {
   if (!db) return localState;
   const syncRef = doc(db, 'users', uid, 'sync', 'state');
-  const snap = await getDoc(syncRef);
-  const cloudData = snap.exists() ? (snap.data() as Partial<PersistedState>) : null;
-  const merged = mergePersistedStates(localState, cloudData);
-  await setDoc(syncRef, sanitizeForCloud(merged));
+  const aiRef = doc(db, 'users', uid, 'sync', 'aiCache');
+
+  const [stateSnap, aiSnap] = await Promise.all([getDoc(syncRef), getDoc(aiRef)]);
+  const cloudCore = stateSnap.exists() ? (stateSnap.data() as Partial<PersistedState>) : null;
+  const cloudAi = aiSnap.exists()
+    ? ((aiSnap.data()?.entries as Record<number, AIExampleResult> | undefined) || {})
+    : {};
+
+  const combinedCloud: Partial<PersistedState> | null = cloudCore
+    ? {
+        ...cloudCore,
+        aiCache: { ...(cloudCore.aiCache || {}), ...cloudAi },
+      }
+    : Object.keys(cloudAi).length > 0
+    ? { aiCache: cloudAi }
+    : null;
+
+  const merged = mergePersistedStates(localState, combinedCloud);
+  await Promise.all([
+    setDoc(syncRef, buildCoreSyncPayload(merged, deviceId)),
+    setDoc(aiRef, { entries: merged.aiCache, updatedAt: Date.now(), lastDeviceId: deviceId || '' }),
+  ]);
   return merged;
 }
 
@@ -384,7 +481,12 @@ export async function pushStateToCloud(
 ): Promise<void> {
   if (!db) return;
   await Promise.all([
-    setDoc(doc(db, 'users', uid, 'sync', 'state'), sanitizeForCloud(state)),
+    setDoc(doc(db, 'users', uid, 'sync', 'state'), buildCoreSyncPayload(state, deviceId)),
+    setDoc(doc(db, 'users', uid, 'sync', 'aiCache'), {
+      entries: state.aiCache,
+      updatedAt: Date.now(),
+      lastDeviceId: deviceId,
+    }),
     setDoc(
       doc(db, 'users', uid, 'devices', deviceId),
       { lastActiveAt: Date.now() },
@@ -407,4 +509,63 @@ export function subscribeCurrentDeviceStatus(
       onRevoked();
     }
   });
+}
+
+export function subscribeUserDevicesList(
+  uid: string,
+  onUpdate: (devices: DeviceInfo[], autoEvictOldest: boolean) => void
+): () => void {
+  if (!db) return () => {};
+  const firestore = db;
+  let latestDevices: DeviceInfo[] = [];
+  let latestAutoEvict = false;
+
+  const unsubUser = onSnapshot(doc(firestore, 'users', uid), (snap) => {
+    if (snap.exists()) {
+      latestAutoEvict = Boolean(snap.data()?.autoEvictOldest);
+      onUpdate(latestDevices, latestAutoEvict);
+    }
+  });
+
+  const unsubDevs = onSnapshot(collection(firestore, 'users', uid, 'devices'), (snap) => {
+    latestDevices = snap.docs
+      .map((d) => d.data() as DeviceInfo)
+      .sort((a, b) => b.lastActiveAt - a.lastActiveAt);
+    onUpdate(latestDevices, latestAutoEvict);
+  });
+
+  return () => {
+    unsubUser();
+    unsubDevs();
+  };
+}
+
+export function subscribeRemoteCloudState(
+  uid: string,
+  currentDeviceId: string,
+  onRemoteState: (cloudPatch: Partial<PersistedState>) => void
+): () => void {
+  if (!db) return () => {};
+  const firestore = db;
+
+  const unsubCore = onSnapshot(doc(firestore, 'users', uid, 'sync', 'state'), (snap) => {
+    if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+    const data = snap.data() as Partial<PersistedState> & { lastDeviceId?: string };
+    if (data.lastDeviceId && data.lastDeviceId === currentDeviceId) return;
+    onRemoteState(data);
+  });
+
+  const unsubAi = onSnapshot(doc(firestore, 'users', uid, 'sync', 'aiCache'), (snap) => {
+    if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+    const data = snap.data() as { entries?: Record<number, AIExampleResult>; lastDeviceId?: string };
+    if (data.lastDeviceId && data.lastDeviceId === currentDeviceId) return;
+    if (data.entries) {
+      onRemoteState({ aiCache: data.entries });
+    }
+  });
+
+  return () => {
+    unsubCore();
+    unsubAi();
+  };
 }
