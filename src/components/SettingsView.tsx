@@ -129,7 +129,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {cloudStatus === 'unconfigured' ? (
           <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-            Chưa cấu hình biến môi trường Firebase (`VITE_FIREBASE_*`). Dữ liệu học hiện tại vẫn được lưu an toàn trên <strong>IndexedDB</strong> của máy này; sau khi thêm cấu hình Firebase trên Vercel, nút đăng nhập Google sẽ kích hoạt ngay và tự gộp dữ liệu cũ.
+            Chưa cấu hình biến môi trường Firebase. Dữ liệu học hiện tại vẫn được lưu an toàn trên <strong>IndexedDB</strong> của máy này; sau khi thêm cấu hình Firebase trên Vercel, nút đăng nhập Google sẽ kích hoạt ngay và tự gộp dữ liệu cũ.
           </div>
         ) : !user ? (
           <div className="mt-3 space-y-2.5">
