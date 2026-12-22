@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, Flag, Send, CheckCircle2, Loader2 } from 'lucide-react';
 import type { FeedbackCategory, VocabItem } from '../types/vocab';
 import { FEEDBACK_CATEGORY_LABELS } from '../utils/feedback';
-import { HSK_COLORS } from '../utils/hskMeta';
+import { formatHskBadge, HSK_COLORS } from '../utils/hskMeta';
 
 interface FeedbackModalProps {
   word: VocabItem | null;
@@ -77,7 +77,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 Góp ý sửa chữa từ vựng
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Đóng góp giúp cải thiện độ chính xác cho kho 5.078 từ
+                Đóng góp giúp cải thiện độ chính xác cho kho từ vựng HSK 3.0
               </p>
             </div>
           </div>
@@ -99,7 +99,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
               <span className="font-bold text-teal-600 dark:text-teal-400">{word.pinyin}</span>
             </div>
             <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${HSK_COLORS[word.hsk].badge}`}>
-              HSK {word.hsk} · #{word.id}
+              {formatHskBadge(word.hsk)} · #{word.id}
             </span>
           </div>
           <div className="mt-1 text-slate-700 dark:text-slate-200">

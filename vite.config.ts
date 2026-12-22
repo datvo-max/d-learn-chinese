@@ -22,9 +22,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'data/vocab.json'],
       manifest: {
-        name: 'HSK 5000 · Học Tiếng Trung SM-2',
-        short_name: 'HSK 5000',
-        description: 'Ứng dụng học 5.078 từ vựng HSK 1-6 theo phương pháp lặp lại ngắt quãng',
+        name: 'HSK 3.0 · Học Tiếng Trung SM-2',
+        short_name: 'HSK 3.0',
+        description: 'Ứng dụng học 11.199 từ vựng HSK 3.0 (cấp 1-9) theo phương pháp lặp lại ngắt quãng',
         theme_color: '#0f766e',
         background_color: '#0f172a',
         display: 'standalone',

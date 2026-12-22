@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Volume2, X, Sparkles, BookOpen, Play, Loader2, Flag } from 'lucide-react';
 import type { AIExampleResult, CardProgress, UserSettings, VocabItem } from '../types/vocab';
-import { formatPosList, HSK_COLORS, normalizeSearch } from '../utils/hskMeta';
+import { formatHskBadge, formatPosList, HSK_COLORS, HSK_LEVELS, normalizeSearch } from '../utils/hskMeta';
 import { speakChinese } from '../utils/speech';
 import { generateAIExamples } from '../utils/aiHelper';
 
@@ -106,7 +106,7 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
 
         {/* HSK Chips */}
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          {[0, 1, 2, 3, 4, 5, 6].map((lvl) => (
+          {[0, ...HSK_LEVELS].map((lvl) => (
             <button
               key={lvl}
               onClick={() => {
@@ -121,7 +121,7 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
                   : HSK_COLORS[lvl].badge
               }`}
             >
-              {lvl === 0 ? 'Tất cả' : `HSK ${lvl}`}
+              {lvl === 0 ? 'Tất cả' : formatHskBadge(lvl)}
             </button>
           ))}
         </div>
@@ -191,7 +191,7 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
               <div className="flex shrink-0 items-center gap-2">
                 <div className="flex flex-col items-end gap-1">
                   <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${HSK_COLORS[item.hsk].badge}`}>
-                    HSK{item.hsk}
+                    {formatHskBadge(item.hsk, true)}
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
                     {badge.label}
@@ -239,10 +239,25 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${HSK_COLORS[selected.hsk].badge}`}>
-                  HSK {selected.hsk}
+                  {formatHskBadge(selected.hsk)}
                 </span>
+                {selected.hsk2Level && selected.hsk2Level !== selected.hsk && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    Cũ: HSK {selected.hsk2Level}
+                  </span>
+                )}
+                {selected.hsk3Change === 'new' && (
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+                    Mới HSK 3.0
+                  </span>
+                )}
+                {selected.hsk3Change === 'hsk2_only' && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    HSK 2.0 cũ
+                  </span>
+                )}
                 <span className="text-xs font-medium text-slate-400">STT #{selected.id}</span>
               </div>
               <button
@@ -255,8 +270,15 @@ export const VocabBrowser: React.FC<VocabBrowserProps> = ({
 
             <div className="mt-3 flex items-center justify-between gap-3">
               <div>
-                <div className="font-hanzi text-4xl font-black text-slate-900 dark:text-white">
-                  {selected.hanzi}
+                <div className="flex items-baseline gap-2">
+                  <span className="font-hanzi text-4xl font-black text-slate-900 dark:text-white">
+                    {selected.hanzi}
+                  </span>
+                  {selected.traditional && selected.traditional !== selected.hanzi && (
+                    <span className="font-hanzi text-lg font-bold text-slate-400 dark:text-slate-500">
+                      ({selected.traditional})
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1 text-base font-bold text-teal-600 dark:text-teal-400">
                   {selected.pinyin}

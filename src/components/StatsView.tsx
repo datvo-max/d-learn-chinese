@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Flame, Award, Calendar, BarChart3, CheckCircle2, Zap } from 'lucide-react';
 import type { CardProgress, DailyStat, QuizStats, VocabItem } from '../types/vocab';
 import { addDays, getLocalDateStr } from '../utils/srs';
-import { HSK_COLORS } from '../utils/hskMeta';
+import { HSK_COLORS, HSK_LEVELS } from '../utils/hskMeta';
 
 interface StatsViewProps {
   vocab: VocabItem[];
@@ -75,8 +75,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
       4: { total: 0, mastered: 0, learning: 0 },
       5: { total: 0, mastered: 0, learning: 0 },
       6: { total: 0, mastered: 0, learning: 0 },
+      7: { total: 0, mastered: 0, learning: 0 },
     };
     for (const v of vocab) {
+      if (!map[v.hsk]) map[v.hsk] = { total: 0, mastered: 0, learning: 0 };
       map[v.hsk].total += 1;
       const p = progress[v.id];
       if (p) {
@@ -189,11 +191,11 @@ export const StatsView: React.FC<StatsViewProps> = ({
         </div>
       </div>
 
-      {/* HSK 1-6 Breakdown */}
+      {/* HSK 3.0 Breakdown */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Tiến độ theo cấp độ HSK</h3>
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Tiến độ theo cấp độ HSK 3.0</h3>
         <div className="mt-3 space-y-3">
-          {[1, 2, 3, 4, 5, 6].map((lvl) => {
+          {HSK_LEVELS.map((lvl) => {
             const d = hskBreakdown[lvl];
             const mPct = d.total > 0 ? (d.mastered / d.total) * 100 : 0;
             const lPct = d.total > 0 ? (d.learning / d.total) * 100 : 0;

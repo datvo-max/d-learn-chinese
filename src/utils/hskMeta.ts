@@ -1,3 +1,10 @@
+export const HSK_LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+export function formatHskBadge(hsk: number, compact = false): string {
+  if (hsk === 7) return compact ? 'HSK7-9' : 'HSK 7-9';
+  return compact ? `HSK${hsk}` : `HSK ${hsk}`;
+}
+
 export const HSK_COLORS: Record<number, { badge: string; bar: string; ring: string; label: string }> = {
   1: {
     badge: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600',
@@ -34,6 +41,12 @@ export const HSK_COLORS: Record<number, { badge: string; bar: string; ring: stri
     bar: 'bg-sky-500',
     ring: 'ring-sky-400',
     label: 'HSK 6 · Cao cấp',
+  },
+  7: {
+    badge: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+    bar: 'bg-rose-500',
+    ring: 'ring-rose-400',
+    label: 'HSK 7-9 · Cao cấp mở rộng',
   },
 };
 

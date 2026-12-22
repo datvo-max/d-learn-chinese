@@ -1,8 +1,8 @@
 import React from 'react';
 import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight, Cloud } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import type { CardProgress, CloudSyncStatus, DailyStat, UserSettings, VocabItem } from '../types/vocab';
-import { HSK_COLORS } from '../utils/hskMeta';
+import type { CardProgress, CloudSyncStatus, DailyStat, HskFilterLevel, UserSettings, VocabItem } from '../types/vocab';
+import { formatHskBadge, HSK_COLORS, HSK_LEVELS } from '../utils/hskMeta';
 
 interface TodayViewProps {
   vocab: VocabItem[];
@@ -170,7 +170,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Tiến độ 5.078 từ HSK
+                Tiến độ {vocab.length.toLocaleString('vi-VN')} từ HSK 3.0
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Đã học {learnedTotal} · Thành thạo {masteredTotal} từ
@@ -205,8 +205,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'
             }`}
           >
-            <div className="text-xs font-bold">HSK 1 → HSK 6</div>
-            <div className="mt-0.5 text-[11px] opacity-80">Từ dễ đến khó</div>
+            <div className="text-xs font-bold">HSK 1 → HSK 9</div>
+            <div className="mt-0.5 text-[11px] opacity-80">Chuẩn HSK 3.0</div>
           </button>
           <button
             onClick={() => onUpdateSettings({ studyOrder: 'pdf' })}
@@ -216,8 +216,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 : 'border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400'
             }`}
           >
-            <div className="text-xs font-bold">STT 1 → 5078</div>
-            <div className="mt-0.5 text-[11px] opacity-80">Theo thứ tự PDF (A-Z)</div>
+            <div className="text-xs font-bold">STT 1 → {vocab.length.toLocaleString('vi-VN')}</div>
+            <div className="mt-0.5 text-[11px] opacity-80">Thứ tự kho từ gốc</div>
           </button>
         </div>
 
@@ -232,17 +232,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
           >
             Tất cả HSK
           </button>
-          {[1, 2, 3, 4, 5, 6].map((lvl) => (
+          {HSK_LEVELS.map((lvl) => (
             <button
               key={lvl}
-              onClick={() => onUpdateSettings({ hskFilter: lvl as 1 | 2 | 3 | 4 | 5 | 6 })}
+              onClick={() => onUpdateSettings({ hskFilter: lvl as HskFilterLevel })}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 settings.hskFilter === lvl
                   ? 'border-teal-600 bg-teal-600 text-white'
                   : HSK_COLORS[lvl].badge
               }`}
             >
-              HSK {lvl}
+              {formatHskBadge(lvl)}
             </button>
           ))}
         </div>
@@ -262,7 +262,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Hướng dẫn & Nguyên tắc học SM-2
             </div>
             <div className="mt-0.5 text-xs text-teal-700/90 dark:text-teal-300/80">
-              Cách dùng 4 nút Dễ/Tốt/Khó/Quên & mẹo ghi nhớ 5.078 từ
+              Cách dùng 4 nút Dễ/Tốt/Khó/Quên & mẹo ghi nhớ kho HSK 3.0
             </div>
           </div>
         </div>

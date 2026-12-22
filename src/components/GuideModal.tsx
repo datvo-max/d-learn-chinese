@@ -37,7 +37,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
                 Hướng dẫn & Nguyên tắc học tập
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Phương pháp lặp lại ngắt quãng SM-2 cho 5.078 từ HSK
+                Phương pháp lặp lại ngắt quãng SM-2 cho kho từ vựng HSK 3.0
               </p>
             </div>
           </div>
@@ -107,7 +107,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
           {/* Section 3: 5 Core Learning Principles */}
           <section className="rounded-2xl bg-teal-50/60 p-3.5 dark:bg-teal-950/30">
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-teal-800 dark:text-teal-300">
-              <CheckCircle2 className="h-4 w-4" /> 5 Nguyên tắc ghi nhớ lâu 5.078 từ
+              <CheckCircle2 className="h-4 w-4" /> 5 Nguyên tắc ghi nhớ lâu kho từ vựng HSK 3.0
             </h3>
             <ul className="mt-2.5 space-y-2">
               <li>
@@ -120,7 +120,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
                 <strong>3. Học qua ngữ cảnh thực tế:</strong> Luôn đọc to câu ví dụ đi kèm. Với từ khó/trừu tượng ở HSK 5–6, có thể nhập Gemini/OpenAI Key trong <em>Cài đặt</em> để dùng nút <Sparkles className="inline h-3 w-3 text-indigo-500" /> <em>Tạo ví dụ AI</em>.
               </li>
               <li>
-                <strong>4. Đi từ HSK 1 → HSK 6:</strong> Nên giữ lộ trình mặc định từ dễ đến khó để nắm chắc từ vựng cốt lõi trước khi học từ cao cấp.
+                <strong>4. Đi từ HSK 1 → HSK 9:</strong> Nên giữ lộ trình mặc định từ dễ đến khó để nắm chắc từ vựng cốt lõi trước khi học từ cao cấp.
               </li>
               <li>
                 <strong>5. Phát âm & Sao lưu:</strong> Trên iPhone, hãy tắt cần gạt im lặng và tăng âm lượng khi bấm <Volume2 className="inline h-3 w-3" />. Định kỳ vào <em>Cài đặt → Xuất JSON</em> để sao lưu tiến độ.

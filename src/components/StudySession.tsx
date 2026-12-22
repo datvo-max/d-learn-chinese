@@ -22,7 +22,7 @@ import type {
 } from '../types/vocab';
 import { previewIntervals } from '../utils/srs';
 import { speakChinese } from '../utils/speech';
-import { formatPosList, HSK_COLORS } from '../utils/hskMeta';
+import { formatHskBadge, formatPosList, HSK_COLORS } from '../utils/hskMeta';
 import { generateAIExamples } from '../utils/aiHelper';
 import { QuizView } from './QuizView';
 
@@ -233,10 +233,15 @@ export const StudySession: React.FC<StudySessionProps> = ({
       <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-md dark:border-slate-800 dark:bg-slate-900">
         {/* Card Meta Row */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${HSK_COLORS[currentWord.hsk].badge}`}>
-              HSK {currentWord.hsk}
+              {formatHskBadge(currentWord.hsk)}
             </span>
+            {currentWord.hsk2Level && currentWord.hsk2Level !== currentWord.hsk && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                Cũ: HSK {currentWord.hsk2Level}
+              </span>
+            )}
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                 isNewCard

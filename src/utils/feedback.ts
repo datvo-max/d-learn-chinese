@@ -1,4 +1,5 @@
 import type { FeedbackCategory, VocabFeedbackItem, VocabItem } from '../types/vocab';
+import { formatHskBadge } from './hskMeta';
 
 export const DEFAULT_FEEDBACK_WEBHOOK_URL = (
   import.meta.env.VITE_FEEDBACK_SHEET_URL ||
@@ -63,7 +64,7 @@ export async function sendFeedbackToGoogleSheet(
     wordId: item.wordId,
     hanzi: item.hanzi,
     pinyin: item.pinyin,
-    hsk: `HSK${item.hsk}`,
+    hsk: formatHskBadge(item.hsk, true),
     currentMeaning: item.currentMeaning,
     currentExample: item.currentExample,
     category: FEEDBACK_CATEGORY_LABELS[item.category],

@@ -55,6 +55,7 @@ import {
   sendFeedbackToGoogleSheet,
 } from './utils/feedback';
 import { subscribeSpeechIssue } from './utils/speech';
+import { migratePersistedState, type IdMigrationMap } from './utils/vocabMigration';
 
 type Tab = 'today' | 'study' | 'vocab' | 'stats' | 'settings';
 
@@ -89,6 +90,7 @@ export function App() {
 
   const stateRef = useRef<PersistedState>(EMPTY_STATE);
   stateRef.current = state;
+  const migrationMapRef = useRef<IdMigrationMap>({});
   const skipNextPushRef = useRef(false);
   const pendingPushRef = useRef(false);
 
@@ -131,22 +133,32 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [audioWarning]);
 
-  // Load vocabulary JSON + persisted IndexedDB state + persistent deviceId
+  // Load vocabulary JSON + ID migration map + persisted IndexedDB state + persistent deviceId
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [vocabRes, saved, devId] = await Promise.all([
+        const [vocabRes, migRes, saved, devId] = await Promise.all([
           fetch('/data/vocab.json'),
+          fetch('/data/id_migration.json').catch(() => null),
           loadPersistedState(),
           getOrCreateDeviceId(),
         ]);
         if (!vocabRes.ok) throw new Error('Không tải được dữ liệu từ vựng.');
         const data = (await vocabRes.json()) as VocabItem[];
+        let idMap: IdMigrationMap = {};
+        if (migRes && migRes.ok) {
+          idMap = (await migRes.json()) as IdMigrationMap;
+        }
         if (!active) return;
+        migrationMapRef.current = idMap;
+        const { state: migrated, changed } = migratePersistedState(saved, idMap);
+        if (changed) {
+          await savePersistedState(migrated);
+        }
         setVocab(data);
-        setState(saved);
-        stateRef.current = saved;
+        setState(migrated);
+        stateRef.current = migrated;
         setDeviceId(devId);
         setHydrated(true);
       } catch (err) {
@@ -191,8 +203,9 @@ export function App() {
         }
 
         setCloudStatus('syncing');
-        const merged = await pullAndMergeCloudState(firebaseUser.uid, stateRef.current, devId);
-        skipNextPushRef.current = true;
+        const pulled = await pullAndMergeCloudState(firebaseUser.uid, stateRef.current, devId);
+        const { state: merged, changed } = migratePersistedState(pulled, migrationMapRef.current);
+        skipNextPushRef.current = !changed;
         setState(merged);
         stateRef.current = merged;
         await savePersistedState(merged);
@@ -248,8 +261,9 @@ export function App() {
     });
 
     const unsubRemote = subscribeRemoteCloudState(user.uid, deviceId, (cloudPatch) => {
-      const merged = mergePersistedStates(stateRef.current, cloudPatch);
-      skipNextPushRef.current = true;
+      const mergedRaw = mergePersistedStates(stateRef.current, cloudPatch);
+      const { state: merged, changed } = migratePersistedState(mergedRaw, migrationMapRef.current);
+      skipNextPushRef.current = !changed;
       setState(merged);
       stateRef.current = merged;
       savePersistedState(merged).catch(() => {});
@@ -712,7 +726,7 @@ export function App() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-6 text-center dark:bg-slate-950">
         <div className="h-12 w-12 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
         <p className="mt-4 text-sm font-bold text-slate-700 dark:text-slate-200">
-          Đang tải kho 5.078 từ vựng HSK...
+          Đang tải kho từ vựng HSK 3.0...
         </p>
       </div>
     );
@@ -738,7 +752,7 @@ export function App() {
               汉
             </span>
             <div>
-              <div className="text-sm font-extrabold leading-tight tracking-tight">HSK 5000</div>
+              <div className="text-sm font-extrabold leading-tight tracking-tight">HSK 3.0</div>
               <div className="text-[10px] font-medium text-slate-400">Lặp lại ngắt quãng SM-2</div>
             </div>
           </div>

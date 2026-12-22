@@ -6,12 +6,18 @@ export interface ExampleSentence {
   topic?: string;
 }
 
+export type HskLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 7 = HSK 7-9
+export type HskFilterLevel = 0 | HskLevel;
+
 export interface VocabItem {
   id: number;
   hanzi: string;
+  traditional?: string;
   pinyin: string;
   meaning: string;
-  hsk: 1 | 2 | 3 | 4 | 5 | 6;
+  hsk: HskLevel;
+  hsk2Level?: number;
+  hsk3Change?: 'same' | 'level_up' | 'level_down' | 'new' | 'hsk2_only';
   pos?: string[];
   radical?: string;
   classifiers?: string[];
@@ -59,7 +65,7 @@ export interface UserSettings {
   dailyNewGoal: number;
   dailyReviewLimit: number;
   studyOrder: 'hsk' | 'pdf';
-  hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = all
+  hskFilter: HskFilterLevel; // 0 = all
   autoSpeak: boolean;
   speechRate: number;
   theme: 'light' | 'dark' | 'system';
@@ -68,7 +74,7 @@ export interface UserSettings {
   aiModel: string;
   feedbackWebhookUrl?: string;
   quizSource?: QuizSource;
-  quizHskFilter?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  quizHskFilter?: HskFilterLevel;
   quizQuestionType?: QuizQuestionType;
   quizQuestionCount?: number;
 }
@@ -82,7 +88,7 @@ export interface QuizAttempt {
   date: string;
   timestamp: number;
   source: QuizSource;
-  hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  hskFilter: HskFilterLevel;
   questionType: QuizQuestionType;
   score: number;
   total: number;

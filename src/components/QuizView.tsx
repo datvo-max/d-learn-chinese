@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type {
   CardProgress,
+  HskFilterLevel,
   QuizAttempt,
   QuizQuestionType,
   QuizSource,
@@ -22,7 +23,7 @@ import type {
   UserSettings,
   VocabItem,
 } from '../types/vocab';
-import { HSK_COLORS } from '../utils/hskMeta';
+import { formatHskBadge, HSK_COLORS, HSK_LEVELS } from '../utils/hskMeta';
 import { speakChinese } from '../utils/speech';
 import { addDays, getLocalDateStr } from '../utils/srs';
 
@@ -58,7 +59,7 @@ const SOURCE_LABELS: Record<QuizSource, string> = {
   learned: 'Từ đã học',
   new: 'Từ chưa học',
   due: 'Phiên hôm nay',
-  all: 'Ngẫu nhiên 5.078 từ',
+  all: 'Toàn bộ kho HSK 3.0',
 };
 
 const TYPE_LABELS: Record<QuizQuestionType, string> = {
@@ -136,12 +137,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
       : todaySessionPool.length >= 4
       ? 'due'
       : 'all');
-  const hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6 = settings.quizHskFilter ?? settings.hskFilter;
+  const hskFilter: HskFilterLevel = settings.quizHskFilter ?? settings.hskFilter;
   const questionType: QuizQuestionType = settings.quizQuestionType || 'hanzi_to_vi';
   const questionCount: number = settings.quizQuestionCount || 10;
 
   const setSource = (val: QuizSource) => onUpdateSettings({ quizSource: val });
-  const setHskFilter = (val: 0 | 1 | 2 | 3 | 4 | 5 | 6) => onUpdateSettings({ quizHskFilter: val });
+  const setHskFilter = (val: HskFilterLevel) => onUpdateSettings({ quizHskFilter: val });
   const setQuestionType = (val: QuizQuestionType) => onUpdateSettings({ quizQuestionType: val });
   const setQuestionCount = (val: number) => onUpdateSettings({ quizQuestionCount: val });
 
@@ -355,7 +356,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   { id: 'due', title: 'Phiên hôm nay', sub: `${todaySessionPool.length} từ trong ngày`, span: false },
                   { id: 'learned', title: 'Từ đã học', sub: `${learnedCount} từ`, span: false },
                   { id: 'new', title: 'Từ chưa học', sub: `${newCount} từ`, span: false },
-                  { id: 'all', title: 'Toàn bộ kho', sub: `${allVocab.length} từ ngẫu nhiên HSK 1-6`, span: true },
+                  { id: 'all', title: 'Toàn bộ kho', sub: `${allVocab.length.toLocaleString('vi-VN')} từ ngẫu nhiên HSK 1-9`, span: true },
                 ] as const
               ).map((item) => (
                 <button
@@ -380,10 +381,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
               2. Cấp độ HSK ({candidatePool.length} từ khả dụng)
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              {[0, 1, 2, 3, 4, 5, 6].map((lvl) => (
+              {[0, ...HSK_LEVELS].map((lvl) => (
                 <button
                   key={lvl}
-                  onClick={() => setHskFilter(lvl as 0 | 1 | 2 | 3 | 4 | 5 | 6)}
+                  onClick={() => setHskFilter(lvl as HskFilterLevel)}
                   className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     hskFilter === lvl
                       ? 'border-teal-600 bg-teal-600 text-white'
@@ -392,7 +393,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       : HSK_COLORS[lvl].badge
                   }`}
                 >
-                  {lvl === 0 ? 'Tất cả' : `HSK ${lvl}`}
+                  {lvl === 0 ? 'Tất cả' : formatHskBadge(lvl)}
                 </button>
               ))}
             </div>
@@ -473,7 +474,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                   <div>
                     <div className="font-bold text-slate-800 dark:text-slate-100">
                       {SOURCE_LABELS[h.source]}
-                      {h.hskFilter ? ` · HSK${h.hskFilter}` : ''}
+                      {h.hskFilter ? ` · ${formatHskBadge(h.hskFilter, true)}` : ''}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {new Date(h.timestamp).toLocaleString('vi-VN', {
@@ -659,7 +660,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         <span
           className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${HSK_COLORS[currentQ.target.hsk].badge}`}
         >
-          HSK {currentQ.target.hsk} · #{currentQ.target.id}
+          {formatHskBadge(currentQ.target.hsk)} · #{currentQ.target.id}
         </span>
 
         {/* Prompt by QuestionType */}

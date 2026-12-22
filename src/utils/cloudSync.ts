@@ -77,7 +77,7 @@ export function detectDeviceInfo(): { deviceName: string; platform: string } {
   };
 }
 
-function pickBetterCard(
+export function pickBetterCard(
   a: CardProgress | undefined,
   b: CardProgress | undefined
 ): CardProgress | undefined {
