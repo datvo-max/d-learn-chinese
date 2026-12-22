@@ -73,7 +73,7 @@ export interface UserSettings {
   quizQuestionCount?: number;
 }
 
-export type QuizSource = 'learned' | 'new' | 'due' | 'all';
+export type QuizSource = 'recent' | 'learned' | 'new' | 'due' | 'all';
 
 export type QuizQuestionType = 'hanzi_to_vi' | 'vi_to_hanzi' | 'audio_to_vi';
 

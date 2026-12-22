@@ -178,6 +178,7 @@ export const StudySession: React.FC<StudySessionProps> = ({
           progress={progress}
           settings={settings}
           quizStats={quizStats}
+          today={today}
           onUpdateSettings={onUpdateSettings}
           onRecordQuizAttempt={onRecordQuizAttempt}
           onStudyWord={onStudyWord}

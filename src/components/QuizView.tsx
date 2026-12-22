@@ -24,7 +24,7 @@ import type {
 } from '../types/vocab';
 import { HSK_COLORS } from '../utils/hskMeta';
 import { speakChinese } from '../utils/speech';
-import { getLocalDateStr } from '../utils/srs';
+import { addDays, getLocalDateStr } from '../utils/srs';
 
 interface QuizViewProps {
   allVocab: VocabItem[];
@@ -32,6 +32,7 @@ interface QuizViewProps {
   progress: Record<number, CardProgress>;
   settings: UserSettings;
   quizStats: QuizStats;
+  today?: string;
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onRecordQuizAttempt: (attempt: QuizAttempt) => void;
   onStudyWord: (word: VocabItem) => void;
@@ -53,8 +54,9 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 const SOURCE_LABELS: Record<QuizSource, string> = {
+  recent: 'Từ mới học',
   learned: 'Từ đã học',
-  new: 'Từ mới (chưa học)',
+  new: 'Từ chưa học',
   due: 'Phiên hôm nay',
   all: 'Ngẫu nhiên 5.078 từ',
 };
@@ -71,19 +73,69 @@ export const QuizView: React.FC<QuizViewProps> = ({
   progress,
   settings,
   quizStats,
+  today: todayProp,
   onUpdateSettings,
   onRecordQuizAttempt,
   onStudyWord,
   onOpenFeedback,
 }) => {
+  const todayStr = todayProp || getLocalDateStr();
+
   const learnedCount = useMemo(
     () => allVocab.filter((v) => (progress[v.id]?.repetitions ?? 0) > 0).length,
     [allVocab, progress]
   );
 
+  // Full today session = remaining unstudied queue + words already studied/reviewed today
+  const todaySessionPool = useMemo(() => {
+    const seen = new Set<number>();
+    const result: VocabItem[] = [];
+    for (const item of queue) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        result.push(item);
+      }
+    }
+    for (const item of allVocab) {
+      if (!seen.has(item.id) && progress[item.id]?.lastReviewed === todayStr) {
+        seen.add(item.id);
+        result.push(item);
+      }
+    }
+    return result;
+  }, [queue, allVocab, progress, todayStr]);
+
+  // Recently learned or reviewed words (last 3 days -> 7 days -> latest 30 studied words)
+  const recentPool = useMemo(() => {
+    const studied = allVocab
+      .filter((v) => Boolean(progress[v.id]?.lastReviewed))
+      .sort((a, b) =>
+        (progress[b.id]?.lastReviewed || '').localeCompare(progress[a.id]?.lastReviewed || '') ||
+        a.id - b.id
+      );
+    if (studied.length === 0) return [];
+
+    const threeDaysAgo = addDays(todayStr, -2);
+    const last3Days = studied.filter((v) => (progress[v.id]?.lastReviewed || '') >= threeDaysAgo);
+    if (last3Days.length >= 4) return last3Days;
+
+    const sevenDaysAgo = addDays(todayStr, -6);
+    const last7Days = studied.filter((v) => (progress[v.id]?.lastReviewed || '') >= sevenDaysAgo);
+    if (last7Days.length >= 4) return last7Days;
+
+    return studied.slice(0, 30);
+  }, [allVocab, progress, todayStr]);
+
   // Synced quiz preferences with smart initial fallback
   const source: QuizSource =
-    settings.quizSource || (learnedCount >= 4 ? 'learned' : queue.length >= 4 ? 'due' : 'all');
+    settings.quizSource ||
+    (recentPool.length >= 4
+      ? 'recent'
+      : learnedCount >= 4
+      ? 'learned'
+      : todaySessionPool.length >= 4
+      ? 'due'
+      : 'all');
   const hskFilter: 0 | 1 | 2 | 3 | 4 | 5 | 6 = settings.quizHskFilter ?? settings.hskFilter;
   const questionType: QuizQuestionType = settings.quizQuestionType || 'hanzi_to_vi';
   const questionCount: number = settings.quizQuestionCount || 10;
@@ -107,12 +159,14 @@ export const QuizView: React.FC<QuizViewProps> = ({
   // Compute eligible candidate pool for current setup options
   const candidatePool = useMemo(() => {
     let base: VocabItem[] = [];
-    if (source === 'learned') {
+    if (source === 'recent') {
+      base = recentPool;
+    } else if (source === 'learned') {
       base = allVocab.filter((v) => (progress[v.id]?.repetitions ?? 0) > 0);
     } else if (source === 'new') {
       base = allVocab.filter((v) => !progress[v.id] || progress[v.id].repetitions === 0);
     } else if (source === 'due') {
-      base = queue;
+      base = todaySessionPool;
     } else {
       base = allVocab;
     }
@@ -123,7 +177,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
       if (filteredDue.length >= 4) base = filteredDue;
     }
     return base;
-  }, [allVocab, progress, queue, source, hskFilter]);
+  }, [allVocab, progress, recentPool, todaySessionPool, source, hskFilter]);
 
   const buildQuestions = (pool: VocabItem[], count: number): QuizQuestion[] => {
     const picked = shuffleArray(pool).slice(0, Math.min(count, pool.length));
@@ -297,16 +351,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  { id: 'learned', title: 'Từ đã học', sub: `${learnedCount} từ` },
-                  { id: 'new', title: 'Từ mới', sub: `${newCount} từ` },
-                  { id: 'due', title: 'Phiên hôm nay', sub: `${queue.length} từ` },
-                  { id: 'all', title: 'Toàn bộ kho', sub: `${allVocab.length} từ` },
+                  { id: 'recent', title: 'Từ mới học', sub: `${recentPool.length} từ · vừa học/ôn`, span: false },
+                  { id: 'due', title: 'Phiên hôm nay', sub: `${todaySessionPool.length} từ trong ngày`, span: false },
+                  { id: 'learned', title: 'Từ đã học', sub: `${learnedCount} từ`, span: false },
+                  { id: 'new', title: 'Từ chưa học', sub: `${newCount} từ`, span: false },
+                  { id: 'all', title: 'Toàn bộ kho', sub: `${allVocab.length} từ ngẫu nhiên HSK 1-6`, span: true },
                 ] as const
               ).map((item) => (
                 <button
                   key={item.id}
                   onClick={() => setSource(item.id)}
-                  className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+                  className={`${item.span ? 'col-span-2 ' : ''}rounded-2xl border px-3 py-2.5 text-left transition ${
                     source === item.id
                       ? 'border-teal-600 bg-teal-50 text-teal-900 dark:bg-teal-950/60 dark:text-teal-200'
                       : 'border-slate-200 text-slate-700 dark:border-slate-800 dark:text-slate-300'
@@ -389,7 +444,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
           {candidatePool.length < 4 && (
             <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-              Nhóm từ bạn chọn hiện có {candidatePool.length} từ (cần tối thiểu 4 từ để tạo 4 đáp án). Hãy chọn "Từ mới", "Toàn bộ kho" hoặc bỏ lọc HSK.
+              Nhóm từ bạn chọn hiện có {candidatePool.length} từ (cần tối thiểu 4 từ để tạo 4 đáp án). Hãy chọn "Từ chưa học", "Toàn bộ kho" hoặc bỏ lọc HSK.
             </div>
           )}
 
