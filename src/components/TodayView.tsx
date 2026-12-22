@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight, Cloud } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { CardProgress, CloudSyncStatus, DailyStat, HskFilterLevel, UserSettings, VocabItem } from '../types/vocab';
@@ -41,10 +41,63 @@ export const TodayView: React.FC<TodayViewProps> = ({
   deviceCount,
   onOpenAccountSettings,
 }) => {
-  const learnedTotal = Object.values(progress).filter((p) => p.repetitions > 0).length;
-  const masteredTotal = Object.values(progress).filter((p) => p.state === 'mastered').length;
+  const { learnedTotal, masteredTotal, levelStats, coreTotal, coreLearned, coreMastered } = useMemo(() => {
+    const stats: Record<number, { total: number; learned: number; mastered: number; learningOnly: number }> = {
+      1: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      2: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      3: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      4: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      5: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      6: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+      7: { total: 0, learned: 0, mastered: 0, learningOnly: 0 },
+    };
+    let learned = 0;
+    let mastered = 0;
+    let cTotal = 0;
+    let cLearned = 0;
+    let cMastered = 0;
+
+    for (const v of vocab) {
+      const bucket = stats[v.hsk] || (stats[v.hsk] = { total: 0, learned: 0, mastered: 0, learningOnly: 0 });
+      bucket.total += 1;
+      if (v.hsk <= 6) cTotal += 1;
+
+      const p = progress[v.id];
+      if (p && p.repetitions > 0) {
+        learned += 1;
+        bucket.learned += 1;
+        if (v.hsk <= 6) cLearned += 1;
+        if (p.state === 'mastered') {
+          mastered += 1;
+          bucket.mastered += 1;
+          if (v.hsk <= 6) cMastered += 1;
+        } else {
+          bucket.learningOnly += 1;
+        }
+      }
+    }
+
+    return {
+      learnedTotal: learned,
+      masteredTotal: mastered,
+      levelStats: stats,
+      coreTotal: cTotal,
+      coreLearned: cLearned,
+      coreMastered: cMastered,
+    };
+  }, [vocab, progress]);
+
   const totalVocab = vocab.length;
-  const overallPct = totalVocab > 0 ? Math.round((learnedTotal / totalVocab) * 100) : 0;
+  const activeFilterStat = settings.hskFilter !== 0 ? levelStats[settings.hskFilter] : null;
+  const primaryTitle = activeFilterStat
+    ? `Tiến độ ${formatHskBadge(settings.hskFilter)}`
+    : `Tiến độ HSK 1–6 cốt lõi`;
+  const primaryLearned = activeFilterStat ? activeFilterStat.learned : coreLearned;
+  const primaryMastered = activeFilterStat ? activeFilterStat.mastered : coreMastered;
+  const primaryTotal = activeFilterStat ? activeFilterStat.total : coreTotal;
+  const primaryPct = primaryTotal > 0 ? Math.round((primaryLearned / primaryTotal) * 100) : 0;
+  const primaryMasteredPct = primaryTotal > 0 ? (primaryMastered / primaryTotal) * 100 : 0;
+  const primaryLearningPct = primaryTotal > 0 ? ((primaryLearned - primaryMastered) / primaryTotal) * 100 : 0;
 
   const newGoalPct = Math.min(100, Math.round((todayStat.newLearned / Math.max(1, settings.dailyNewGoal)) * 100));
   const totalDueInDay = dueCount + todayStat.reviewed;
@@ -161,31 +214,105 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </div>
 
-      {/* Overall Mastery Card */}
+      {/* Multi-Bar Mastery Card */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
               <Trophy className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Tiến độ {vocab.length.toLocaleString('vi-VN')} từ HSK 3.0
+                {primaryTitle}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Đã học {learnedTotal} · Thành thạo {masteredTotal} từ
+                {primaryLearned.toLocaleString('vi-VN')} / {primaryTotal.toLocaleString('vi-VN')} từ · Thành thạo {primaryMastered.toLocaleString('vi-VN')}
               </p>
             </div>
           </div>
           <span className="text-lg font-extrabold text-teal-600 dark:text-teal-400">
-            {overallPct}%
+            {primaryPct}%
           </span>
         </div>
-        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all duration-500"
-            style={{ width: `${Math.max(overallPct, learnedTotal > 0 ? 2 : 0)}%` }}
-          />
+
+        {/* Primary Highlight Bar (Selected HSK or Core HSK 1-6) */}
+        <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          {primaryMasteredPct > 0 && (
+            <div
+              className="h-full bg-emerald-500 transition-all duration-500"
+              style={{ width: `${Math.max(primaryMasteredPct, 2)}%` }}
+            />
+          )}
+          {primaryLearningPct > 0 && (
+            <div
+              className="h-full bg-amber-400 transition-all duration-500"
+              style={{ width: `${Math.max(primaryLearningPct, 2)}%` }}
+            />
+          )}
+        </div>
+
+        {/* Detailed Progress Bars per HSK Level */}
+        <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          {HSK_LEVELS.map((lvl) => {
+            const st = levelStats[lvl];
+            const pct = st.total > 0 ? Math.round((st.learned / st.total) * 100) : 0;
+            const mPct = st.total > 0 ? (st.mastered / st.total) * 100 : 0;
+            const lPct = st.total > 0 ? (st.learningOnly / st.total) * 100 : 0;
+            const isSelected = settings.hskFilter === lvl;
+
+            return (
+              <button
+                type="button"
+                key={lvl}
+                onClick={() =>
+                  onUpdateSettings({ hskFilter: isSelected ? 0 : (lvl as HskFilterLevel) })
+                }
+                className={`${lvl === 7 ? 'col-span-2 ' : ''}rounded-2xl border p-2.5 text-left transition active:scale-[0.99] ${
+                  isSelected
+                    ? 'border-teal-500 bg-teal-50/70 dark:border-teal-600 dark:bg-teal-950/35'
+                    : 'border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 text-[11px]">
+                  <span className="font-extrabold text-slate-800 dark:text-slate-100">
+                    {formatHskBadge(lvl)}
+                  </span>
+                  <span className="font-semibold text-slate-500 dark:text-slate-400">
+                    {st.learned}/{st.total.toLocaleString('vi-VN')} ({pct}%)
+                  </span>
+                </div>
+                <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
+                  {mPct > 0 && (
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${Math.max(mPct, 3)}%` }}
+                    />
+                  )}
+                  {lPct > 0 && (
+                    <div
+                      className={`h-full transition-all duration-500 ${HSK_COLORS[lvl].bar}`}
+                      style={{ width: `${Math.max(lPct, 3)}%` }}
+                    />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Legend + Total 1-9 Footer */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" /> Thành thạo ({masteredTotal})
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-amber-400" /> Đang học ({learnedTotal - masteredTotal})
+            </span>
+          </div>
+          <span className="font-semibold">
+            Tổng HSK 1–9: {learnedTotal.toLocaleString('vi-VN')}/{totalVocab.toLocaleString('vi-VN')}
+          </span>
         </div>
       </div>
 
