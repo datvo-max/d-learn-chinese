@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Home, Layers, BookOpen, BarChart2, Settings, HelpCircle, VolumeX, X } from 'lucide-react';
+import { Home, Layers, Compass, BookOpen, BarChart2, Settings, HelpCircle, VolumeX, X } from 'lucide-react';
 import type {
   AIExampleResult,
   CardProgress,
@@ -10,6 +10,8 @@ import type {
   FeedbackCategory,
   QuizAttempt,
   Rating,
+  StoryCompletion,
+  StoryLesson,
   UserSettings,
   VocabFeedbackItem,
   VocabItem,
@@ -43,6 +45,7 @@ import {
 import { calculateStreak, computeNextSM2, getLocalDateStr } from './utils/srs';
 import { TodayView } from './components/TodayView';
 import { StudySession } from './components/StudySession';
+import { RoadmapView } from './components/RoadmapView';
 import { VocabBrowser } from './components/VocabBrowser';
 import { StatsView } from './components/StatsView';
 import { SettingsView } from './components/SettingsView';
@@ -57,10 +60,11 @@ import {
 import { subscribeSpeechIssue } from './utils/speech';
 import { migratePersistedState, type IdMigrationMap } from './utils/vocabMigration';
 
-type Tab = 'today' | 'study' | 'vocab' | 'stats' | 'settings';
+type Tab = 'today' | 'study' | 'roadmap' | 'vocab' | 'stats' | 'settings';
 
 export function App() {
   const [vocab, setVocab] = useState<VocabItem[]>([]);
+  const [stories, setStories] = useState<StoryLesson[]>([]);
   const [loadingVocab, setLoadingVocab] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -133,19 +137,24 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [audioWarning]);
 
-  // Load vocabulary JSON + ID migration map + persisted IndexedDB state + persistent deviceId
+  // Load vocabulary JSON + stories JSON + ID migration map + persisted IndexedDB state + persistent deviceId
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [vocabRes, migRes, saved, devId] = await Promise.all([
+        const [vocabRes, storiesRes, migRes, saved, devId] = await Promise.all([
           fetch('/data/vocab.json'),
+          fetch('/data/stories.json').catch(() => null),
           fetch('/data/id_migration.json').catch(() => null),
           loadPersistedState(),
           getOrCreateDeviceId(),
         ]);
         if (!vocabRes.ok) throw new Error('Không tải được dữ liệu từ vựng.');
         const data = (await vocabRes.json()) as VocabItem[];
+        let loadedStories: StoryLesson[] = [];
+        if (storiesRes && storiesRes.ok) {
+          loadedStories = (await storiesRes.json()) as StoryLesson[];
+        }
         let idMap: IdMigrationMap = {};
         if (migRes && migRes.ok) {
           idMap = (await migRes.json()) as IdMigrationMap;
@@ -157,6 +166,7 @@ export function App() {
           await savePersistedState(migrated);
         }
         setVocab(data);
+        setStories(loadedStories);
         setState(migrated);
         stateRef.current = migrated;
         setDeviceId(devId);
@@ -683,13 +693,55 @@ export function App() {
     });
   }, []);
 
+  const handleCompleteStoryLesson = useCallback(
+    (lesson: StoryLesson, score: number, total: number) => {
+      const studiedIds = lesson.breakdown
+        .map((b) => b.vocabId)
+        .filter((id): id is number => typeof id === 'number');
+      setState((prev) => {
+        const prevDone: StoryCompletion | undefined = prev.storyProgress?.[lesson.id];
+        const nextEntry: StoryCompletion = {
+          lessonId: lesson.id,
+          completedAt: Date.now(),
+          bestScore: Math.max(prevDone?.bestScore || 0, score),
+          totalQuestions: Math.max(prevDone?.totalQuestions || 0, total),
+          studiedWordIds: Array.from(
+            new Set([...(prevDone?.studiedWordIds || []), ...studiedIds])
+          ),
+        };
+        return {
+          ...prev,
+          storyProgress: {
+            ...(prev.storyProgress || {}),
+            [lesson.id]: nextEntry,
+          },
+          updatedAt: Date.now(),
+        };
+      });
+    },
+    []
+  );
+
+  const handleSaveCustomStory = useCallback((lesson: StoryLesson) => {
+    setState((prev) => ({
+      ...prev,
+      customStories: [lesson, ...(prev.customStories || [])].slice(0, 20),
+      updatedAt: Date.now(),
+    }));
+  }, []);
+
+  const allStories = useMemo(() => {
+    const custom = state.customStories || [];
+    return [...stories, ...custom];
+  }, [stories, state.customStories]);
+
   const handleExportBackup = () => {
     const payload = buildBackupPayload(state);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hsk5000-backup-${today}.json`;
+    a.download = `d-chinese-backup-${today}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -707,6 +759,7 @@ export function App() {
       ...EMPTY_STATE,
       settings: stateRef.current.settings,
       feedbackLog: stateRef.current.feedbackLog || [],
+      customStories: stateRef.current.customStories || [],
       settingsUpdatedAt: stateRef.current.settingsUpdatedAt || now,
       updatedAt: now,
       resetAt: now,
@@ -747,13 +800,15 @@ export function App() {
       {/* Top Compact Bar - solid background avoids iOS Chrome PWA status bar haze */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white px-4 pb-3 pt-safe dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-600 font-hanzi text-base font-black text-white">
-              汉
-            </span>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="D Chinese"
+              className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-1 ring-slate-200 dark:ring-slate-700"
+            />
             <div>
-              <div className="text-sm font-extrabold leading-tight tracking-tight">HSK 3.0</div>
-              <div className="text-[10px] font-medium text-slate-400">Lặp lại ngắt quãng SM-2</div>
+              <div className="text-sm font-extrabold leading-tight tracking-tight">D Chinese</div>
+              <div className="text-[10px] font-medium text-slate-400">HSK 3.0 · SM-2</div>
             </div>
           </div>
 
@@ -806,6 +861,9 @@ export function App() {
             onStartStudy={(m) => startFreshSession(m)}
             onStartExtraStudy={handleStartExtraFromToday}
             onOpenGuide={() => setGuideOpen(true)}
+            onOpenRoadmap={() => setTab('roadmap')}
+            storyDoneCount={allStories.filter((l) => Boolean(state.storyProgress?.[l.id])).length}
+            storyTotalCount={allStories.length}
             user={user}
             cloudStatus={cloudStatus}
             deviceCount={devices.length}
@@ -831,6 +889,21 @@ export function App() {
             onStudyWord={(w) => startFreshSession('flashcard', w)}
             onOpenFeedback={(w) => setFeedbackWord(w)}
             onRequestExtraNew={handleRequestExtraNew}
+            onGoSettings={() => setTab('settings')}
+          />
+        )}
+
+        {tab === 'roadmap' && (
+          <RoadmapView
+            lessons={allStories}
+            vocab={vocab}
+            progress={state.progress}
+            storyProgress={state.storyProgress || {}}
+            settings={state.settings}
+            onCompleteLesson={handleCompleteStoryLesson}
+            onSaveCustomStory={handleSaveCustomStory}
+            onStudyWord={(w) => startFreshSession('flashcard', w)}
+            onOpenFeedback={(w) => setFeedbackWord(w)}
             onGoSettings={() => setTab('settings')}
           />
         )}
@@ -883,11 +956,12 @@ export function App() {
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 h-[var(--nav-height)] border-t border-slate-200 bg-white pb-safe dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-xl items-center justify-around px-1 pt-2">
+        <div className="mx-auto flex max-w-xl items-center justify-around px-0.5 pt-2">
           {(
             [
               { id: 'today', label: 'Hôm nay', Icon: Home },
               { id: 'study', label: 'Học thẻ', Icon: Layers, badge: badgeCount },
+              { id: 'roadmap', label: 'Lộ trình', Icon: Compass },
               { id: 'vocab', label: 'Kho từ', Icon: BookOpen },
               { id: 'stats', label: 'Thống kê', Icon: BarChart2 },
               { id: 'settings', label: 'Cài đặt', Icon: Settings },
@@ -899,7 +973,7 @@ export function App() {
               <button
                 key={id}
                 onClick={() => handleSelectTab(id)}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 py-1 transition ${
+                className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 py-1 transition ${
                   active ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400 dark:text-slate-500'
                 }`}
               >
@@ -911,7 +985,7 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-bold">{label}</span>
+                <span className="whitespace-nowrap text-[10px] font-bold">{label}</span>
               </button>
             );
           })}

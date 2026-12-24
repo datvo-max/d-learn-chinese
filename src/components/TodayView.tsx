@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight, Cloud } from 'lucide-react';
+import { Flame, Play, Sparkles, Trophy, BookOpen, RefreshCw, Zap, HelpCircle, ChevronRight, Cloud, Compass } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { CardProgress, CloudSyncStatus, DailyStat, HskFilterLevel, UserSettings, VocabItem } from '../types/vocab';
 import { formatHskBadge, HSK_COLORS, HSK_LEVELS } from '../utils/hskMeta';
@@ -17,6 +17,9 @@ interface TodayViewProps {
   onStartStudy: (mode: 'flashcard' | 'quiz') => void;
   onStartExtraStudy: (count: number) => void;
   onOpenGuide: () => void;
+  onOpenRoadmap: () => void;
+  storyDoneCount: number;
+  storyTotalCount: number;
   user: User | null;
   cloudStatus: CloudSyncStatus;
   deviceCount: number;
@@ -36,6 +39,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onStartStudy,
   onStartExtraStudy,
   onOpenGuide,
+  onOpenRoadmap,
+  storyDoneCount,
+  storyTotalCount,
   user,
   cloudStatus,
   deviceCount,
@@ -374,6 +380,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Story Roadmap Shortcut Card */}
+      <button
+        onClick={onOpenRoadmap}
+        className="flex w-full items-center justify-between gap-3 rounded-3xl border border-indigo-200/80 bg-indigo-50/70 p-4 text-left shadow-xs transition active:scale-[0.99] dark:border-indigo-900/60 dark:bg-indigo-950/30"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">
+              Lộ trình học qua câu chuyện đời sống
+            </div>
+            <div className="mt-0.5 text-xs text-indigo-700/90 dark:text-indigo-300/80">
+              {storyDoneCount}/{storyTotalCount} bài · 80% chuyện thực tế, 20% hội thoại & điền từ
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+      </button>
 
       {/* Guide & Study Principles Card */}
       <button

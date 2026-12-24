@@ -21,6 +21,8 @@ import type {
   DeviceInfo,
   QuizAttempt,
   QuizStats,
+  StoryCompletion,
+  StoryLesson,
   UserSettings,
   VocabFeedbackItem,
 } from '../types/vocab';
@@ -147,6 +149,14 @@ export function mergePersistedStates(
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 100);
 
+  // Merge custom AI stories (keep unique IDs, newest first, capped at 20)
+  const csMap = new Map<string, StoryLesson>();
+  for (const st of cloud.customStories || []) csMap.set(st.id, st);
+  for (const st of local.customStories || []) csMap.set(st.id, st);
+  const mergedCustomStories = Array.from(csMap.values())
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, 20);
+
   const hasCoreFields = cloud.progress !== undefined || cloud.resetAt !== undefined;
 
   // If Cloud performed a full reset strictly newer than Local's last edit, honor Cloud reset
@@ -158,6 +168,8 @@ export function mergePersistedStates(
       aiCache: cloud.aiCache || {},
       quizStats: cloud.quizStats || DEFAULT_QUIZ_STATS,
       feedbackLog: mergedFeedbackLog,
+      storyProgress: cloud.storyProgress || {},
+      customStories: mergedCustomStories,
       settingsUpdatedAt: mergedSettingsTs,
       updatedAt: Math.max(cloudUpdatedTs, cloudResetTs),
       resetAt: mergedResetTs,
@@ -170,6 +182,7 @@ export function mergePersistedStates(
       ...local,
       settings: mergedSettings,
       feedbackLog: mergedFeedbackLog,
+      customStories: mergedCustomStories,
       settingsUpdatedAt: mergedSettingsTs,
       resetAt: mergedResetTs,
     };
@@ -232,6 +245,28 @@ export function mergePersistedStates(
     history: mergedHistory,
   };
 
+  // Merge storyProgress cleanly keeping highest score and union of studied words
+  const mergedStoryProgress: Record<string, StoryCompletion> = {};
+  const allStoryIds = new Set<string>([
+    ...Object.keys(cloud.storyProgress || {}),
+    ...Object.keys(local.storyProgress || {}),
+  ]);
+  for (const sid of allStoryIds) {
+    const l = local.storyProgress?.[sid];
+    const c = cloud.storyProgress?.[sid];
+    if (l && c) {
+      mergedStoryProgress[sid] = {
+        lessonId: sid,
+        completedAt: Math.max(l.completedAt, c.completedAt),
+        bestScore: Math.max(l.bestScore, c.bestScore),
+        totalQuestions: Math.max(l.totalQuestions, c.totalQuestions),
+        studiedWordIds: Array.from(new Set([...(l.studiedWordIds || []), ...(c.studiedWordIds || [])])),
+      };
+    } else if (l || c) {
+      mergedStoryProgress[sid] = (l || c)!;
+    }
+  }
+
   return {
     settings: mergedSettings,
     progress: mergedProgress,
@@ -239,6 +274,8 @@ export function mergePersistedStates(
     aiCache: mergedAiCache,
     quizStats: mergedQuizStats,
     feedbackLog: mergedFeedbackLog,
+    storyProgress: mergedStoryProgress,
+    customStories: mergedCustomStories,
     settingsUpdatedAt: mergedSettingsTs,
     updatedAt: Math.max(localUpdatedTs, cloudUpdatedTs, Date.now()),
     resetAt: mergedResetTs,
@@ -253,6 +290,8 @@ function buildCoreSyncPayload(state: PersistedState, deviceId?: string) {
     dailyStats: state.dailyStats,
     quizStats: state.quizStats,
     feedbackLog: state.feedbackLog || [],
+    storyProgress: state.storyProgress || {},
+    customStories: state.customStories || [],
     settingsUpdatedAt: state.settingsUpdatedAt || 0,
     updatedAt: state.updatedAt || Date.now(),
     resetAt: state.resetAt || 0,

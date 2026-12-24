@@ -4,6 +4,8 @@ import type {
   CardProgress,
   DailyStat,
   QuizStats,
+  StoryCompletion,
+  StoryLesson,
   UserSettings,
   VocabFeedbackItem,
 } from '../types/vocab';
@@ -43,6 +45,8 @@ export interface PersistedState {
   aiCache: Record<number, AIExampleResult>;
   quizStats: QuizStats;
   feedbackLog?: VocabFeedbackItem[];
+  storyProgress?: Record<string, StoryCompletion>;
+  customStories?: StoryLesson[];
   settingsUpdatedAt?: number;
   updatedAt?: number;
   resetAt?: number;
@@ -55,6 +59,8 @@ export const EMPTY_STATE: PersistedState = {
   aiCache: {},
   quizStats: DEFAULT_QUIZ_STATS,
   feedbackLog: [],
+  storyProgress: {},
+  customStories: [],
   settingsUpdatedAt: 0,
   updatedAt: 0,
   resetAt: 0,
@@ -96,6 +102,8 @@ export async function loadPersistedState(): Promise<PersistedState> {
         aiCache: data.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(data.quizStats || {}) },
         feedbackLog: data.feedbackLog || [],
+        storyProgress: data.storyProgress || {},
+        customStories: data.customStories || [],
         settingsUpdatedAt: data.settingsUpdatedAt || 0,
         updatedAt: data.updatedAt || 0,
         resetAt: data.resetAt || 0,
@@ -116,6 +124,8 @@ export async function loadPersistedState(): Promise<PersistedState> {
         aiCache: parsed.aiCache || {},
         quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
         feedbackLog: parsed.feedbackLog || [],
+        storyProgress: parsed.storyProgress || {},
+        customStories: parsed.customStories || [],
         settingsUpdatedAt: parsed.settingsUpdatedAt || 0,
         updatedAt: parsed.updatedAt || 0,
         resetAt: parsed.resetAt || 0,
@@ -159,13 +169,15 @@ export function buildBackupPayload(state: PersistedState): AppBackupData {
     aiCache: state.aiCache,
     quizStats: state.quizStats,
     feedbackLog: state.feedbackLog || [],
+    storyProgress: state.storyProgress || {},
+    customStories: state.customStories || [],
   };
 }
 
 export function parseBackupPayload(jsonText: string): PersistedState {
   const parsed = JSON.parse(jsonText) as Partial<AppBackupData>;
   if (!parsed || typeof parsed !== 'object' || !parsed.progress) {
-    throw new Error('File sao lưu không đúng định dạng HSK 5000.');
+    throw new Error('File sao lưu không đúng định dạng D Chinese.');
   }
   const now = Date.now();
   return {
@@ -175,6 +187,8 @@ export function parseBackupPayload(jsonText: string): PersistedState {
     aiCache: parsed.aiCache || {},
     quizStats: { ...DEFAULT_QUIZ_STATS, ...(parsed.quizStats || {}) },
     feedbackLog: parsed.feedbackLog || [],
+    storyProgress: parsed.storyProgress || {},
+    customStories: parsed.customStories || [],
     settingsUpdatedAt: now,
     updatedAt: now,
     resetAt: 0,

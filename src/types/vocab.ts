@@ -124,6 +124,58 @@ export interface VocabFeedbackItem {
   syncedToSheet: boolean;
 }
 
+export interface StorySegment {
+  speaker?: string;
+  zh: string;
+  py: string;
+  vi: string;
+}
+
+export interface StoryWordBreakdown {
+  vocabId?: number;
+  hanzi: string;
+  pinyin: string;
+  pos?: string;
+  contextMeaning: string;
+  explanation: string;
+  usagePattern?: string;
+  sentenceQuote?: string;
+}
+
+export interface StoryClozeQuestion {
+  id: string;
+  promptZh: string;
+  promptPy?: string;
+  promptVi: string;
+  answer: string;
+  options: string[];
+  explanation: string;
+}
+
+export interface StoryLesson {
+  id: string;
+  hsk: HskLevel;
+  order: number;
+  kind: 'story' | 'dialogue';
+  titleZh: string;
+  titleVi: string;
+  theme: string;
+  summaryVi: string;
+  segments: StorySegment[];
+  breakdown: StoryWordBreakdown[];
+  clozeQuiz: StoryClozeQuestion[];
+  isCustom?: boolean;
+  createdAt?: number;
+}
+
+export interface StoryCompletion {
+  lessonId: string;
+  completedAt: number;
+  bestScore: number;
+  totalQuestions: number;
+  studiedWordIds: number[];
+}
+
 export interface AppBackupData {
   version: number;
   exportedAt: string;
@@ -133,6 +185,8 @@ export interface AppBackupData {
   aiCache: Record<number, AIExampleResult>;
   quizStats?: QuizStats;
   feedbackLog?: VocabFeedbackItem[];
+  storyProgress?: Record<string, StoryCompletion>;
+  customStories?: StoryLesson[];
 }
 
 export interface DeviceInfo {
