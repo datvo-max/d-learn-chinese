@@ -804,7 +804,7 @@ export function App() {
             <img
               src="/logo.png"
               alt="D Chinese"
-              className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-1 ring-slate-200 dark:ring-slate-700"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover ring-1 ring-slate-200/80 dark:ring-slate-700"
             />
             <div>
               <div className="text-sm font-extrabold leading-tight tracking-tight">D Chinese</div>
