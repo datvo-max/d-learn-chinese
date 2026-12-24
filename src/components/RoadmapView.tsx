@@ -258,6 +258,24 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     [lessons, activeLevel]
   );
 
+  const levelVocabStats = useMemo(() => {
+    const levelVocabIds = new Set(vocab.filter((v) => v.hsk === activeLevel).map((v) => v.id));
+    const coveredIds = new Set<number>();
+    for (const lesson of lessons) {
+      for (const wb of lesson.breakdown) {
+        if (wb.vocabId && levelVocabIds.has(wb.vocabId)) {
+          coveredIds.add(wb.vocabId);
+        }
+      }
+    }
+    const total = levelVocabIds.size;
+    const covered = coveredIds.size;
+    const pct = total > 0 ? Math.round((covered / total) * 100) : 0;
+    const storyCount = levelLessons.filter((l) => l.kind === 'story').length;
+    const dialogueCount = levelLessons.length - storyCount;
+    return { total, covered, pct, storyCount, dialogueCount };
+  }, [vocab, lessons, levelLessons, activeLevel]);
+
   // ==================== LESSON DETAIL VIEW ====================
   if (selectedLesson) {
     const completion = storyProgress[selectedLesson.id];
@@ -370,14 +388,14 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   if (id !== 'read') stopPlayAll();
                   setLessonTab(id);
                 }}
-                className={`flex items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-bold transition ${
+                className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[10.5px] font-bold whitespace-nowrap transition ${
                   lessonTab === id
                     ? 'bg-white text-teal-700 shadow-xs dark:bg-slate-700 dark:text-teal-300'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{label}</span>
+                <Icon className="h-3 w-3 shrink-0" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -917,6 +935,25 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             </button>
           );
         })}
+      </div>
+
+      {/* Active Level Coverage Summary Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+              levelVocabStats.pct === 100
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300'
+            }`}
+          >
+            {levelVocabStats.pct === 100 && <CheckCircle2 className="h-3 w-3" />}
+            Phủ {levelVocabStats.covered.toLocaleString('vi-VN')}/{levelVocabStats.total.toLocaleString('vi-VN')} từ ({levelVocabStats.pct}%)
+          </span>
+        </div>
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          {levelVocabStats.storyCount} câu chuyện · {levelVocabStats.dialogueCount} hội thoại
+        </span>
       </div>
 
       {/* Lessons List for Active Level */}

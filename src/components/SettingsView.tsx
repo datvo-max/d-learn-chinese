@@ -92,6 +92,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="space-y-4 pb-8">
+      <div className="flex items-center justify-between px-1">
+        <h1 className="text-base font-black text-slate-900 dark:text-white">Cài đặt hệ thống</h1>
+        <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-extrabold text-teal-700 ring-1 ring-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:ring-teal-800">
+          v{__APP_VERSION__}
+        </span>
+      </div>
+
       {msg && (
         <div className="flex items-center justify-between rounded-2xl bg-teal-50 px-4 py-3 text-xs font-bold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
           <span className="flex items-center gap-1.5">
@@ -549,6 +556,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="pt-1 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
+        D Chinese · Phiên bản <span className="font-bold text-slate-600 dark:text-slate-300">v{__APP_VERSION__}</span>
       </div>
     </div>
   );
